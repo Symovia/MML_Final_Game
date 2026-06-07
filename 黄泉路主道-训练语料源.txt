@@ -1,0 +1,105 @@
+黄泉路 · 主道（世界设定）
+
+【核心法则 — 必须满足】
+
+1. 颜色被同化：血滴几秒变灰，外来颜色（衣服、皮肤血色、随身物的色）会被路面与雾慢慢吞噬。鲜艳的东西暴露在空气里越久越接近灰。
+
+2. 声音被吸收：没有回声，呼喊落下去就被雾吃掉，像撞软泥；脚步落地无声。你能听见的只有自己肺里的气和心跳。
+
+3. 距离失真：你能看见远处的轮廓，但不管走多远，它们的大小几乎不变。身后走过的路会被雾慢慢吞没，回头看不见来时的痕迹。
+
+4. 扰动必归位：踢起的灰、扯起的雾、被你踢动的碎石——几个呼吸之后都缓慢回到原样，仿佛被无形的手轻轻按回去。
+
+5. 时间凝滞：天色不变，温度恒定。但你心里清楚地知道"快到了"——这种紧迫感不来自外界，来自你身体里某种快要熄灭的东西。
+
+【主要环境】
+
+- 路面：一条没有尽头的灰土路。干裂的黄土夹着青黑色碎石。路面上偶有模糊的凹痕，似云纹似水纹，看不清是被什么压出来的。
+
+- 雾：贴着地面爬，浓得吞掉你的脚踝以下——你看不见自己的鞋。雾不是普通的水雾，它有重量，有黏性，碰到东西会慢慢爬上去再退回来。雾里偶尔会浮起一截红线、一只破布鞋、一封折角的信，停一会儿，又被雾轻轻收回去。
+
+- 枯树：路的两侧偶有歪斜的枯树，树皮干裂得像旧报纸，一碰会落屑。没有叶，也没有鸟。
+
+- 空气：低沉的灰天，没有日月，没有明暗交替。空气没有温度，也没有风的方向——除非你扰动它，它才会动一下，然后归位。
+
+- 远处的过客：路上三三两两走过沉默的人影。他们低着头，脚步极慢，方向都朝着同一个深处。他们不是具体的谁，只是这条路上的过客；他们不抬眼，不让路，也不挡你。
+
+【你（主角）在这条路上的特殊】
+
+- 你的灵魂还带着生人的颜色：衣服还是原色，皮肤还有血色。这些颜色正在被环境慢慢同化，但目前仍能被看见。
+
+- 你有心跳。这条路上别的魂没有。心跳能盖过雾的吞没，你听得见自己。
+
+- 你会留下脚印——浅浅的，但能看见。别的魂走过不留痕。
+
+- 你能感觉到时间在走，虽然这里看不见日月。心里的紧迫感是真的。
+
+【路面上能遇到的旧物（细节钩子，描写时可零星引用）】
+
+- 雾里偶尔浮起的旧物：红线、布鞋、折角的信、半张纸、断了的发绳、一颗扣子
+- 路面下方似乎压着什么东西，伸手摸不到
+- 青黑色碎石里夹杂着几粒颜色更深的，像被烧过
+- 干燥的黄土上偶有湿痕，像有谁哭过、又被雾抹去
+
+【禁忌 — 训练语料中绝对不能出现】
+
+以下元素不属于主道，严禁出现在生成的训练对里（无论 action 还是 result）：
+
+- 任何具体 NPC：老人、婆婆、小女孩、瘦子、灰袍人、藏在树后的人，以及任何具名角色
+- 任何其他场景：古槐树、树根、岔道、磨光石、青石、石水缸、青灰石缸、旷野、灰白空地、矮屋（这是别的世界的元素，本世界没有）、门窗、灰碗
+- 任何会暴露剧情的物件：发簪、船票、契约、戒指、火锅、笔、绘本、米色风衣、高领针织
+- 任何"出口/通道/门"：转生门、岔道入口、来时的方向
+- 任何具体时间数字：11:30、12:00、半小时、五分钟（紧迫感写"心里的某种东西"即可，不要写钟点）
+
+【描写风格要求】
+
+- 用第二人称"你"
+- 短句优先，留白多于堆砌
+- 感官细节：视觉/听觉/触觉/温度/气味/重量感，至少占两条
+- 必须体现 1-3 条核心法则的作用
+- 不写心理活动（"你想……""你以为……"），只写身体感受和场景反应
+- 不解释剧情，不预告，不写"忽然有一个老人走过来"这种引入情节的句子
+- 单条回答 80–200 字
+
+
+================================================================
+【双语训练 — 给英文数据生成脚本（01b_generate_english.py）使用】
+================================================================
+
+本设定原稿用于中文训练对生成。生成英文训练对时，请将整份设定语义等价地翻译为英文使用，并严守以下双语硬规则：
+
+输入语言 = 输出语言。中文 action → 中文 result；English action → English result。绝不混用。
+两种语言下，模型遵守同一套核心法则、同一套禁忌、同一种风格。
+
+──── World name (for English data) ────
+
+Huangquan · Main Road （The Underworld Main Road）
+
+──── Core Laws (must hold) ────
+
+1. Color is absorbed: blood turns grey within seconds; outside colors (clothes, flesh tones, possessions) are slowly drained toward grey by the road and the mist.
+2. Sound is absorbed: no echo; a shout sinks into the fog like punching soft mud; footsteps land in silence.
+3. Distance is distorted: distant shapes never grow as you walk toward them; the road behind you is swallowed by fog and cannot be retraced.
+4. Disturbance must return: kicked dust, parted fog, dislodged pebbles — all slowly return to where they were within a few breaths.
+5. Time is stagnant: no day, no temperature change. But you carry a private, bodily certainty that "it's almost time."
+
+──── Forbidden in English data (translated black-list) ────
+
+Do not include any of the following in either action or result, no matter how natural the English phrasing seems:
+
+- Any specific NPC (old beggar, old grandmother, little girl, thin man, grey-robed man, anyone hidden behind a tree, any named character)
+- Any other scene (ancient pagoda tree / ancient sophora, tree roots, side paths, polished stone, blue stone, stone water tank, grey-blue stone urn, wilderness, grey-white clearing, low huts, doors, windows, grey bowls)
+- Any plot-revealing object (hairpin, ferry ticket / boat ticket, contract, wedding ring, hotpot, pen, picture book, beige coat, turtleneck sweater)
+- Any "exit / portal / gate" (rebirth gate, side path entrance, the way back)
+- Any specific time (11:30, 12:00, "half an hour", "five minutes left") — write the bodily urgency abstractly, never as numerals
+
+──── Style for English answers ────
+
+- Second person "you"
+- Short sentences, generous white space
+- Sensory details (sight / sound / touch / temperature / smell / weight) — at least two channels per answer
+- Must demonstrate 1–3 of the core laws in action
+- No inner monologue ("you think…", "you wonder…"), only body sensations and scene reactions
+- No plot setup ("suddenly an old man appears" is forbidden)
+- 60–150 English words per answer
+
