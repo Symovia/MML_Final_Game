@@ -38,3 +38,6 @@ test-results/
 # 本地 LLM 模型权重（GGUF 太大,GitHub 单文件限 100MB）
 # Models/Word/Modelfile 和 Models/模型说明.docx 仍可入 git,但 .gguf 必须排除
 Models/**/*.gguf
+
+# Local voice model checkout and pretrained weights are too large for GitHub.
+Models/Voice/CosyVoice3/CosyVoice/
