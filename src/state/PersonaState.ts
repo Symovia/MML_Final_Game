@@ -1,9 +1,12 @@
 import { create } from 'zustand';
 import type { ChatMessage } from '@/llm/OllamaClient';
+import type { Locale } from '@/i18n/strings';
+import { useSettingsStore } from './Settings';
 
 export interface PersonaState {
   flags: Record<string, string | boolean | number>;
   history: ChatMessage[];
+  historyLocale?: Locale;
   // 本轮"实时记忆"——脱离 history 滑动窗口的长效要点。
   // 每条像便利贴一样贴在 NPC 心里，新一轮全部清空。
   memory: string[];
@@ -43,7 +46,7 @@ export const INITIAL_PERSONAS: Record<string, PersonaState> = {
 
 // 兼容旧 store 数据：补全缺失字段
 function ensure(p?: Partial<PersonaState>): PersonaState {
-  return { flags: p?.flags ?? {}, history: p?.history ?? [], memory: p?.memory ?? [] };
+  return { flags: p?.flags ?? {}, history: p?.history ?? [], historyLocale: p?.historyLocale, memory: p?.memory ?? [] };
 }
 
 export const usePersonaStore = create<Store>((set) => ({
@@ -57,8 +60,10 @@ export const usePersonaStore = create<Store>((set) => ({
   }),
   pushHistory: (npcId, user, assistant) => set((s) => {
     const cur = ensure(s.personas[npcId]);
-    const next = [...cur.history, { role: 'user' as const, content: user }, { role: 'assistant' as const, content: assistant }];
-    return { personas: { ...s.personas, [npcId]: { ...cur, history: next.slice(-HISTORY_LIMIT) } } };
+    const locale = useSettingsStore.getState().locale;
+    const history = cur.historyLocale === locale ? cur.history : [];
+    const next = [...history, { role: 'user' as const, content: user }, { role: 'assistant' as const, content: assistant }];
+    return { personas: { ...s.personas, [npcId]: { ...cur, history: next.slice(-HISTORY_LIMIT), historyLocale: locale } } };
   }),
   addMemory: (npcId, line) => set((s) => {
     const cur = ensure(s.personas[npcId]);

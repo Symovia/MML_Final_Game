@@ -1,4 +1,5 @@
 import React from 'react';
+import { STRINGS } from '@/i18n/strings';
 import { useMetaStore } from '@/state/Meta';
 import { useSettingsStore } from '@/state/Settings';
 
@@ -9,20 +10,42 @@ export const SettingsPanel: React.FC<{ onClose: () => void; onResetGame: () => v
   const ttsEndpoint = useSettingsStore(s => s.ttsEndpoint);
   const bgmEnabled = useSettingsStore(s => s.bgmEnabled);
   const bgmEndpoint = useSettingsStore(s => s.bgmEndpoint);
+  const locale = useSettingsStore(s => s.locale);
   const setTtsEnabled = useSettingsStore(s => s.setTtsEnabled);
   const setTtsEndpoint = useSettingsStore(s => s.setTtsEndpoint);
   const setBgmEnabled = useSettingsStore(s => s.setBgmEnabled);
   const setBgmEndpoint = useSettingsStore(s => s.setBgmEndpoint);
+  const setLocale = useSettingsStore(s => s.setLocale);
+  const S = STRINGS[locale];
 
   return (
     <div style={backdrop} onClick={onClose}>
       <div style={panel} onClick={e => e.stopPropagation()}>
         <header style={header}>
-          <h2 style={title}>设 置</h2>
-          <button style={closeBtn} onClick={onClose}>× 关闭</button>
+          <h2 style={title}>{S.settingsTitle}</h2>
+          <button style={closeBtn} onClick={onClose}>{S.close}</button>
         </header>
 
-        {/* 减少恐怖元素 —— 勾选项，暂不接入逻辑 */}
+        <div style={sectionLabel}>{S.locale}</div>
+        <div style={segmented}>
+          <button
+            type="button"
+            onClick={() => setLocale('zh')}
+            style={{ ...segmentBtn, ...(locale === 'zh' ? segmentBtnActive : undefined) }}
+          >
+            {S.localeZh}
+          </button>
+          <button
+            type="button"
+            onClick={() => setLocale('en')}
+            style={{ ...segmentBtn, ...(locale === 'en' ? segmentBtnActive : undefined) }}
+          >
+            {S.localeEn}
+          </button>
+        </div>
+
+        <hr style={divider} />
+
         <label style={row}>
           <input
             type="checkbox"
@@ -30,9 +53,9 @@ export const SettingsPanel: React.FC<{ onClose: () => void; onResetGame: () => v
             onChange={e => setReduceHorror(e.target.checked)}
             style={checkbox}
           />
-          <span style={rowLabel}>减少恐怖元素</span>
+          <span style={rowLabel}>{S.reduceHorror}</span>
         </label>
-        <p style={hint}>降低游戏中的恐怖/惊吓表现（音效、画面）。</p>
+        <p style={hint}>{S.reduceHorrorHint}</p>
 
         <hr style={divider} />
 
@@ -43,9 +66,9 @@ export const SettingsPanel: React.FC<{ onClose: () => void; onResetGame: () => v
             onChange={e => setTtsEnabled(e.target.checked)}
             style={checkbox}
           />
-          <span style={rowLabel}>角色语音</span>
+          <span style={rowLabel}>{S.tts}</span>
         </label>
-        <p style={hint}>NPC 输出文字后，异步调用本机 CosyVoice3 服务播放对应音色。</p>
+        <p style={hint}>{S.ttsHint}</p>
         <input
           value={ttsEndpoint}
           onChange={e => setTtsEndpoint(e.target.value)}
@@ -62,9 +85,9 @@ export const SettingsPanel: React.FC<{ onClose: () => void; onResetGame: () => v
             onChange={e => setBgmEnabled(e.target.checked)}
             style={checkbox}
           />
-          <span style={rowLabel}>背景音乐</span>
+          <span style={rowLabel}>{S.bgm}</span>
         </label>
-        <p style={hint}>按场景调用 Adaptive BGM Lab 生成 MIDI 结构，并在浏览器内循环播放。</p>
+        <p style={hint}>{S.bgmHint}</p>
         <input
           value={bgmEndpoint}
           onChange={e => setBgmEndpoint(e.target.value)}
@@ -74,13 +97,12 @@ export const SettingsPanel: React.FC<{ onClose: () => void; onResetGame: () => v
 
         <hr style={divider} />
 
-        {/* 重置游戏 —— 真正的全清 */}
         <div style={row}>
-          <button style={resetBtn} onClick={onResetGame}>重 置 游 戏</button>
+          <button style={resetBtn} onClick={onResetGame}>{S.resetGame}</button>
         </div>
         <p style={hint}>
-          清空所有进度：NPC 彻底失忆、剧情流程图重置、已达成结局清零。
-          <br />（与「开始新一轮」不同——新一轮会保留 NPC 记忆和已达成结局。）
+          {S.resetHintLine1}
+          <br />{S.resetHintLine2}
         </p>
       </div>
     </div>
@@ -110,14 +132,14 @@ const header: React.CSSProperties = {
 };
 
 const title: React.CSSProperties = {
-  margin: 0, fontWeight: 400, fontSize: 20, letterSpacing: '0.5em', color: '#b5a07a'
+  margin: 0, fontWeight: 400, fontSize: 20, letterSpacing: '0.2em', color: '#b5a07a'
 };
 
 const closeBtn: React.CSSProperties = {
   background: 'transparent', color: '#9aa7a8',
   border: '1px solid rgba(154,167,168,0.4)',
   padding: '4px 14px', cursor: 'pointer',
-  fontFamily: 'inherit', fontSize: 12, letterSpacing: '0.2em'
+  fontFamily: 'inherit', fontSize: 12, letterSpacing: '0.08em'
 };
 
 const row: React.CSSProperties = {
@@ -129,7 +151,38 @@ const checkbox: React.CSSProperties = {
 };
 
 const rowLabel: React.CSSProperties = {
-  fontSize: 15, color: '#d8d4c8', letterSpacing: '0.1em'
+  fontSize: 15, color: '#d8d4c8', letterSpacing: '0.04em'
+};
+
+const sectionLabel: React.CSSProperties = {
+  fontSize: 13,
+  color: '#8a8578',
+  letterSpacing: '0.16em',
+  marginBottom: 10
+};
+
+const segmented: React.CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: '1fr 1fr',
+  gap: 8,
+  width: '100%'
+};
+
+const segmentBtn: React.CSSProperties = {
+  height: 34,
+  background: 'transparent',
+  color: '#9aa7a8',
+  border: '1px solid rgba(154,167,168,0.35)',
+  cursor: 'pointer',
+  fontFamily: 'inherit',
+  fontSize: 13,
+  letterSpacing: '0.08em'
+};
+
+const segmentBtnActive: React.CSSProperties = {
+  color: '#d8b466',
+  borderColor: 'rgba(216,180,102,0.65)',
+  background: 'rgba(216,180,102,0.08)'
 };
 
 const hint: React.CSSProperties = {
@@ -157,5 +210,5 @@ const resetBtn: React.CSSProperties = {
   background: 'transparent', color: '#b04a3c',
   border: '1px solid rgba(176,74,60,0.6)',
   padding: '8px 28px', cursor: 'pointer',
-  fontFamily: 'inherit', fontSize: 14, letterSpacing: '0.3em'
+  fontFamily: 'inherit', fontSize: 14, letterSpacing: '0.08em'
 };

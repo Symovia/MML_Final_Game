@@ -5,12 +5,44 @@ const LS_KEY = 'huangquan.settings';
 const DEFAULT_LOCALE: Locale = 'zh';
 
 export type ProviderId = 'openrouter' | 'deepseek' | 'ollama';
+export type VoicePluginId = 'cosyvoice3-auto' | 'cosyvoice3-game-api' | 'cosyvoice3-gradio' | 'custom-tts-http';
+export type MusicPluginId = 'adaptive-bgm-auto' | 'adaptive-bgm-midi' | 'kontakt-director' | 'browser-synth';
+
+export interface VoicePluginSettings {
+  id: VoicePluginId;
+  endpoint: string;
+  speed: number;
+  seed: number;
+}
+
+export interface MusicPluginSettings {
+  id: MusicPluginId;
+  endpoint: string;
+  preferKontakt: boolean;
+  phraseBars: number;
+  transitionBars: number;
+}
 
 const DEFAULT_PROVIDER: ProviderId = 'openrouter';
 const DEFAULT_MODELS: Record<ProviderId, string> = {
   openrouter: 'deepseek/deepseek-chat',
   deepseek:   'deepseek-chat',
   ollama:     'qwen2.5:7b-instruct-q4_K_M'
+};
+
+const DEFAULT_VOICE_PLUGIN: VoicePluginSettings = {
+  id: 'cosyvoice3-auto',
+  endpoint: 'http://127.0.0.1:7861',
+  speed: 1,
+  seed: 20260602
+};
+
+const DEFAULT_MUSIC_PLUGIN: MusicPluginSettings = {
+  id: 'adaptive-bgm-auto',
+  endpoint: 'http://127.0.0.1:8765',
+  preferKontakt: true,
+  phraseBars: 4,
+  transitionBars: 2
 };
 
 // API key 默认从 .env 读，源码不留明文；没有 .env 时为空，让用户在 AuthorPanel 粘贴
@@ -29,8 +61,10 @@ interface Persisted {
   npcRenames: Record<string, string>;
   ttsEnabled: boolean;
   ttsEndpoint: string;
+  voicePlugin: VoicePluginSettings;
   bgmEnabled: boolean;
   bgmEndpoint: string;
+  musicPlugin: MusicPluginSettings;
 }
 
 interface Settings extends Persisted {
@@ -41,12 +75,33 @@ interface Settings extends Persisted {
   renameNpc: (entityId: string, newName: string) => void;
   setTtsEnabled: (enabled: boolean) => void;
   setTtsEndpoint: (endpoint: string) => void;
+  setVoicePlugin: (id: VoicePluginId) => void;
+  setVoiceEndpoint: (endpoint: string) => void;
+  setVoiceSpeed: (speed: number) => void;
+  setVoiceSeed: (seed: number) => void;
   setBgmEnabled: (enabled: boolean) => void;
   setBgmEndpoint: (endpoint: string) => void;
+  setMusicPlugin: (id: MusicPluginId) => void;
+  setMusicEndpoint: (endpoint: string) => void;
+  setMusicPreferKontakt: (preferKontakt: boolean) => void;
+  setMusicPhraseBars: (phraseBars: number) => void;
+  setMusicTransitionBars: (transitionBars: number) => void;
 }
 
 function isProvider(x: any): x is ProviderId {
   return x === 'openrouter' || x === 'deepseek' || x === 'ollama';
+}
+
+function isVoicePluginId(x: unknown): x is VoicePluginId {
+  return x === 'cosyvoice3-auto' || x === 'cosyvoice3-game-api' || x === 'cosyvoice3-gradio' || x === 'custom-tts-http';
+}
+
+function isMusicPluginId(x: unknown): x is MusicPluginId {
+  return x === 'adaptive-bgm-auto' || x === 'adaptive-bgm-midi' || x === 'kontakt-director' || x === 'browser-synth';
+}
+
+function numberOr(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
 function load(): Persisted {
@@ -74,6 +129,22 @@ function load(): Persisted {
       const ttsEndpoint = storedTtsEndpoint.includes('127.0.0.1:8008')
         ? 'http://127.0.0.1:7861'
         : storedTtsEndpoint || 'http://127.0.0.1:7861';
+      const rawVoicePlugin = (p.voicePlugin && typeof p.voicePlugin === 'object') ? p.voicePlugin : {};
+      const voicePlugin: VoicePluginSettings = {
+        id: isVoicePluginId(rawVoicePlugin.id) ? rawVoicePlugin.id : DEFAULT_VOICE_PLUGIN.id,
+        endpoint: typeof rawVoicePlugin.endpoint === 'string' ? rawVoicePlugin.endpoint : ttsEndpoint,
+        speed: numberOr(rawVoicePlugin.speed, DEFAULT_VOICE_PLUGIN.speed),
+        seed: numberOr(rawVoicePlugin.seed, DEFAULT_VOICE_PLUGIN.seed)
+      };
+      const legacyBgmEndpoint = typeof p.bgmEndpoint === 'string' ? p.bgmEndpoint : DEFAULT_MUSIC_PLUGIN.endpoint;
+      const rawMusicPlugin = (p.musicPlugin && typeof p.musicPlugin === 'object') ? p.musicPlugin : {};
+      const musicPlugin: MusicPluginSettings = {
+        id: isMusicPluginId(rawMusicPlugin.id) ? rawMusicPlugin.id : DEFAULT_MUSIC_PLUGIN.id,
+        endpoint: typeof rawMusicPlugin.endpoint === 'string' ? rawMusicPlugin.endpoint : legacyBgmEndpoint,
+        preferKontakt: typeof rawMusicPlugin.preferKontakt === 'boolean' ? rawMusicPlugin.preferKontakt : DEFAULT_MUSIC_PLUGIN.preferKontakt,
+        phraseBars: numberOr(rawMusicPlugin.phraseBars, DEFAULT_MUSIC_PLUGIN.phraseBars),
+        transitionBars: numberOr(rawMusicPlugin.transitionBars, DEFAULT_MUSIC_PLUGIN.transitionBars)
+      };
       return {
         selectedModel: p.selectedModel ?? DEFAULT_MODELS[provider],
         locale: p.locale === 'en' ? 'en' : DEFAULT_LOCALE,
@@ -81,9 +152,11 @@ function load(): Persisted {
         apiKeys,
         npcRenames,
         ttsEnabled: typeof p.ttsEnabled === 'boolean' ? p.ttsEnabled : true,
-        ttsEndpoint,
+        ttsEndpoint: voicePlugin.endpoint,
+        voicePlugin,
         bgmEnabled: typeof p.bgmEnabled === 'boolean' ? p.bgmEnabled : true,
-        bgmEndpoint: typeof p.bgmEndpoint === 'string' ? p.bgmEndpoint : 'http://127.0.0.1:8765'
+        bgmEndpoint: musicPlugin.endpoint,
+        musicPlugin
       };
     }
   } catch { /* ignore */ }
@@ -94,9 +167,11 @@ function load(): Persisted {
     apiKeys: { ...DEFAULT_KEYS },
     npcRenames: {},
     ttsEnabled: true,
-    ttsEndpoint: 'http://127.0.0.1:7861',
+    ttsEndpoint: DEFAULT_VOICE_PLUGIN.endpoint,
+    voicePlugin: { ...DEFAULT_VOICE_PLUGIN },
     bgmEnabled: true,
-    bgmEndpoint: 'http://127.0.0.1:8765'
+    bgmEndpoint: DEFAULT_MUSIC_PLUGIN.endpoint,
+    musicPlugin: { ...DEFAULT_MUSIC_PLUGIN }
   };
 }
 
@@ -112,9 +187,11 @@ function snapshot(s: Settings): Persisted {
     apiKeys: s.apiKeys,
     npcRenames: s.npcRenames,
     ttsEnabled: s.ttsEnabled,
-    ttsEndpoint: s.ttsEndpoint,
+    ttsEndpoint: s.voicePlugin.endpoint,
+    voicePlugin: s.voicePlugin,
     bgmEnabled: s.bgmEnabled,
-    bgmEndpoint: s.bgmEndpoint
+    bgmEndpoint: s.musicPlugin.endpoint,
+    musicPlugin: s.musicPlugin
   };
 }
 
@@ -144,9 +221,34 @@ export const useSettingsStore = create<Settings>((set, get) => ({
     }).catch(() => { /* 模块缺失就只走 UI 层 */ });
   },
   setTtsEnabled: (enabled) => { set({ ttsEnabled: enabled }); save(snapshot(get())); },
-  setTtsEndpoint: (endpoint) => { set({ ttsEndpoint: endpoint.trim() }); save(snapshot(get())); },
+  setTtsEndpoint: (endpoint) => {
+    const trimmed = endpoint.trim();
+    set({ ttsEndpoint: trimmed, voicePlugin: { ...get().voicePlugin, endpoint: trimmed } });
+    save(snapshot(get()));
+  },
+  setVoicePlugin: (id) => { set({ voicePlugin: { ...get().voicePlugin, id } }); save(snapshot(get())); },
+  setVoiceEndpoint: (endpoint) => {
+    const trimmed = endpoint.trim();
+    set({ ttsEndpoint: trimmed, voicePlugin: { ...get().voicePlugin, endpoint: trimmed } });
+    save(snapshot(get()));
+  },
+  setVoiceSpeed: (speed) => { set({ voicePlugin: { ...get().voicePlugin, speed } }); save(snapshot(get())); },
+  setVoiceSeed: (seed) => { set({ voicePlugin: { ...get().voicePlugin, seed } }); save(snapshot(get())); },
   setBgmEnabled: (enabled) => { set({ bgmEnabled: enabled }); save(snapshot(get())); },
-  setBgmEndpoint: (endpoint) => { set({ bgmEndpoint: endpoint.trim() }); save(snapshot(get())); }
+  setBgmEndpoint: (endpoint) => {
+    const trimmed = endpoint.trim();
+    set({ bgmEndpoint: trimmed, musicPlugin: { ...get().musicPlugin, endpoint: trimmed } });
+    save(snapshot(get()));
+  },
+  setMusicPlugin: (id) => { set({ musicPlugin: { ...get().musicPlugin, id } }); save(snapshot(get())); },
+  setMusicEndpoint: (endpoint) => {
+    const trimmed = endpoint.trim();
+    set({ bgmEndpoint: trimmed, musicPlugin: { ...get().musicPlugin, endpoint: trimmed } });
+    save(snapshot(get()));
+  },
+  setMusicPreferKontakt: (preferKontakt) => { set({ musicPlugin: { ...get().musicPlugin, preferKontakt } }); save(snapshot(get())); },
+  setMusicPhraseBars: (phraseBars) => { set({ musicPlugin: { ...get().musicPlugin, phraseBars } }); save(snapshot(get())); },
+  setMusicTransitionBars: (transitionBars) => { set({ musicPlugin: { ...get().musicPlugin, transitionBars } }); save(snapshot(get())); }
 }));
 
 export function t() {

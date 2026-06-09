@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { speak, narrate } from '@/llm/DialogueEngine';
+import { parseNpcSpeech, speak, narrate } from '@/llm/DialogueEngine';
 import { useEchoStore } from '@/state/WorldEcho';
 import { useSettingsStore } from '@/state/Settings';
 import { useGameStore } from '@/state/Game';
@@ -10,7 +10,7 @@ import { useConfirmStore } from '@/state/Confirm';
 import { useAchievementStore } from '@/state/Achievements';
 import { playNpcVoice } from '@/llm/TtsClient';
 
-interface Line { role: 'user' | 'npc' | 'action' | 'narration'; text: string; streaming?: boolean; silent?: boolean; }
+interface Line { role: 'user' | 'npc' | 'action' | 'narration'; text: string; actionText?: string; streaming?: boolean; silent?: boolean; }
 
 // 玩家明确想"离开/走开"的关键字 —— 这种动作直接退出对话，交给 onAction 路由场景。
 const LEAVE_HINTS = /(离开|走开|转身|出去|退后|走人|不想说了|不聊了|告辞|告别)/;
@@ -43,7 +43,8 @@ export const DialogueScene: React.FC<{ entityId: string; onAction?: (text: strin
   const spokenLineKeysRef = useRef<Set<string>>(new Set());
   const persistEcho = useEchoStore(s => s.persist);
   const addCarving = useEchoStore(s => s.addCarving);
-  const S = STRINGS[useSettingsStore(s => s.locale)];
+  const locale = useSettingsStore(s => s.locale);
+  const S = STRINGS[locale];
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' });
@@ -69,15 +70,17 @@ export const DialogueScene: React.FC<{ entityId: string; onAction?: (text: strin
   //   - 否则才走"玩家走近"的自动开场
   // 历史持久化在 localStorage（PersonaState），所以离开 / 再进 / 刷新页面都不丢，
   // 直到点了"开始新一轮"才会清。
-  const greetedRef = useRef(false);
+  const greetedKeyRef = useRef('');
   useEffect(() => {
-    if (greetedRef.current) return;
     if (!entity || !entity.npcId) return;
-    greetedRef.current = true;
+    const greetedKey = `${entity.npcId}:${locale}`;
+    if (greetedKeyRef.current === greetedKey) return;
+    greetedKeyRef.current = greetedKey;
 
-    const existing = usePersonaStore.getState().personas[entity.npcId]?.history ?? [];
+    const persona = usePersonaStore.getState().personas[entity.npcId];
+    const existing = persona?.historyLocale === locale ? (persona.history ?? []) : [];
     // 过滤掉系统注入的"玩家走近"假 user 消息——不让它出现在 UI 上
-    const AUTO_GREET = /^（玩家(走近|没开口)/;
+    const AUTO_GREET = /^(（玩家(走近|没开口)|\(The player (approaches|came closer|stands))/;
     const restored: Line[] = [];
     for (const msg of existing) {
       if (msg.role === 'user') {
@@ -98,11 +101,13 @@ export const DialogueScene: React.FC<{ entityId: string; onAction?: (text: strin
     if (restored.length > 0) {
       setLines(restored);
       if (needWuchangIntro) {
-        const introLine = '你终究还是找到她了。';
+        const introLine = locale === 'en' ? 'You found her after all.' : '你终究还是找到她了。';
         setLines(ls => [...ls, { role: 'npc', text: introLine }]);
         usePersonaStore.getState().pushHistory(
           'wuchang',
-          '（玩家带着妻子林晚棠一起走到你面前。妻子站在他身侧，瘦弱、安静。）',
+          locale === 'en'
+            ? '(The player approaches you with his wife Lin Wantang beside him. She stands at his side, thin and quiet.)'
+            : '（玩家带着妻子林晚棠一起走到你面前。妻子站在他身侧，瘦弱、安静。）',
           introLine
         );
         useGameStore.getState().setFlag('wuchang_intro_with_wife', true);
@@ -111,11 +116,13 @@ export const DialogueScene: React.FC<{ entityId: string; onAction?: (text: strin
     }
 
     if (needWuchangIntro) {
-      const introLine = '你终究还是找到她了。';
+      const introLine = locale === 'en' ? 'You found her after all.' : '你终究还是找到她了。';
       setLines([{ role: 'npc', text: introLine }]);
       usePersonaStore.getState().pushHistory(
         'wuchang',
-        '（玩家带着妻子林晚棠一起走到你面前。妻子站在他身侧，瘦弱、安静。）',
+        locale === 'en'
+          ? '(The player approaches you with his wife Lin Wantang beside him. She stands at his side, thin and quiet.)'
+          : '（玩家带着妻子林晚棠一起走到你面前。妻子站在他身侧，瘦弱、安静。）',
         introLine
       );
       useGameStore.getState().setFlag('wuchang_intro_with_wife', true);
@@ -128,24 +135,28 @@ export const DialogueScene: React.FC<{ entityId: string; onAction?: (text: strin
       setLines([{ role: 'npc', text: '', streaming: true }]);
       streamingRef.current = '';
       try {
-        const reply = await speak(entity.npcId!, '（玩家走近，没开口，只是站在那儿看着你。请用一个动作或一句很短的招呼回应，不要超过一句。）', {
+        const autoGreetText = locale === 'en'
+          ? '(The player approaches without speaking, only standing there and looking at you. Respond with one action or one very short greeting. Do not exceed one sentence.)'
+          : '（玩家走近，没开口，只是站在那儿看着你。请用一个动作或一句很短的招呼回应，不要超过一句。）';
+        const reply = await speak(entity.npcId!, autoGreetText, {
           onToken: (t) => {
             streamingRef.current += t;
+            const parsed = parseNpcSpeech(streamingRef.current);
             setLines(ls => {
               const copy = [...ls];
-              copy[copy.length - 1] = { role: 'npc', text: streamingRef.current, streaming: true };
+              copy[copy.length - 1] = { role: 'npc', text: parsed.text, actionText: parsed.actionText, streaming: true };
               return copy;
             });
           }
         });
-        setLines([{ role: 'npc', text: reply }]);
+        setLines([{ role: 'npc', text: reply.text, actionText: reply.actionText }]);
       } catch {
         setLines([]);
       } finally {
         setBusy(false);
       }
     })();
-  }, [entity?.npcId]);
+  }, [entity?.npcId, locale]);
 
   if (!entity || !entity.npcId) {
     return <div className="dialogue-empty">（没有可对话的对象。）</div>;
@@ -193,16 +204,32 @@ export const DialogueScene: React.FC<{ entityId: string; onAction?: (text: strin
   // 林晚棠相认后强制告白：LLM 自由回应一条之后，自动接着弹两条脚本台词
   const triggerForcedDeathReveal = async () => {
     const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
-    const line1 = '你倒下那一晚……我也快了。早就快了。胰腺癌，撑了大半年。最后那几天医生跟我说话都尽量轻——我心里清楚。';
-    const line2 = '我在病房里听见护士冲出去喊抢救——就知道是你。等他们把你推走，没多久，我也跟着来到了黄泉。';
+    const line1 = locale === 'en'
+      ? 'The night you collapsed... I was close too. I had been close for a long time. Pancreatic cancer. I held on for more than half a year. In those last days, even the doctors spoke softly to me. I knew.'
+      : '你倒下那一晚……我也快了。早就快了。胰腺癌，撑了大半年。最后那几天医生跟我说话都尽量轻——我心里清楚。';
+    const line2 = locale === 'en'
+      ? 'I heard the nurse rush out of the ward calling for resuscitation, and I knew it was you. After they pushed you away, it was not long before I came to Huangquan too.'
+      : '我在病房里听见护士冲出去喊抢救——就知道是你。等他们把你推走，没多久，我也跟着来到了黄泉。';
 
     await wait(900);
     setLines(ls => [...ls, { role: 'npc', text: line1 }]);
-    usePersonaStore.getState().pushHistory('linwantang', '（接着上一句，林晚棠没有等沈渡再问，主动往下说。）', line1);
+    usePersonaStore.getState().pushHistory(
+      'linwantang',
+      locale === 'en'
+        ? '(Continuing from the last sentence, Lin Wantang speaks before Shen Du can ask again.)'
+        : '（接着上一句，林晚棠没有等沈渡再问，主动往下说。）',
+      line1
+    );
 
     await wait(1700);
     setLines(ls => [...ls, { role: 'npc', text: line2 }]);
-    usePersonaStore.getState().pushHistory('linwantang', '（她顿了顿，继续说，没让他打断。）', line2);
+    usePersonaStore.getState().pushHistory(
+      'linwantang',
+      locale === 'en'
+        ? '(She pauses, then continues before he can interrupt.)'
+        : '（她顿了顿，继续说，没让他打断。）',
+      line2
+    );
   };
 
   const send = async () => {
@@ -227,16 +254,17 @@ export const DialogueScene: React.FC<{ entityId: string; onAction?: (text: strin
       const reply = await speak(npcId, text, {
         onToken: (t) => {
           streamingRef.current += t;
+          const parsed = parseNpcSpeech(streamingRef.current);
           setLines(ls => {
             const copy = [...ls];
-            copy[copy.length - 1] = { role: 'npc', text: streamingRef.current, streaming: true };
+            copy[copy.length - 1] = { role: 'npc', text: parsed.text, actionText: parsed.actionText, streaming: true };
             return copy;
           });
         }
       });
       setLines(ls => {
         const copy = [...ls];
-        copy[copy.length - 1] = { role: 'npc', text: reply };
+        copy[copy.length - 1] = { role: 'npc', text: reply.text, actionText: reply.actionText };
         return copy;
       });
       if (text.length >= 4 && text.length <= 30) {
@@ -435,23 +463,32 @@ export const DialogueScene: React.FC<{ entityId: string; onAction?: (text: strin
           const reply = await speak('wuchang', '（玩家又一次坚持要"两个人一起走"。你的灰袍微微动了一下。简短回应，不超过两句，提一下契约 / 代价 / 永世这个范畴。）', {
             onToken: (t) => {
               streamingRef.current += t;
+              const parsed = parseNpcSpeech(streamingRef.current);
               setLines(ls => {
                 const copy = [...ls];
-                copy[copy.length - 1] = { role: 'npc', text: streamingRef.current, streaming: true };
+                copy[copy.length - 1] = { role: 'npc', text: parsed.text, actionText: parsed.actionText, streaming: true };
                 return copy;
               });
             }
           });
-          setLines(ls => { const c = [...ls]; c[c.length - 1] = { role: 'npc', text: reply }; return c; });
+          setLines(ls => { const c = [...ls]; c[c.length - 1] = { role: 'npc', text: reply.text, actionText: reply.actionText }; return c; });
         } catch { /* swallow */ } finally { setBusy(false); }
       })();
     } else {
       // 第 3 次 → 无常正式发问"最恐惧"
       setFlag('wuchang_asked_fear', true);
-      const ask = '……那你告诉我。你最恐惧的事物，是什么？';
+      const ask = locale === 'en'
+        ? '...then tell me. What is the thing you fear most?'
+        : '……那你告诉我。你最恐惧的事物，是什么？';
       setTimeout(() => {
         setLines(ls => [...ls, { role: 'npc', text: ask }]);
-        usePersonaStore.getState().pushHistory('wuchang', '（玩家第三次坚持两人一起走，态度极其坚决。）', ask);
+        usePersonaStore.getState().pushHistory(
+          'wuchang',
+          locale === 'en'
+            ? '(The player insists for the third time that the two of them leave together, with absolute resolve.)'
+            : '（玩家第三次坚持两人一起走，态度极其坚决。）',
+          ask
+        );
       }, 400);
     }
   };
@@ -493,10 +530,11 @@ export const DialogueScene: React.FC<{ entityId: string; onAction?: (text: strin
       const reply = await speak('wuchang', `（玩家说出他最害怕的是"${fearText}"。你看着他和妻子林晚棠，第一次抬眼正眼看他们。你想起芮汐——那个跳进缸里的女孩，你当年没救她。你愿意在他们身上做一次了断。请说一段话，包含：① 他们俩让你想起芮汐；② 你当年没救她，是你的错；③ 这一次，你愿意让两人一起回去；④ 代价是他下一世化为新的"无常"，永与他刚说出的那个恐惧"${fearText}"作伴。100-180 字，断句留白。）`, {
         onToken: (t) => {
           streamingRef.current += t;
-          setLines(ls => { const c = [...ls]; c[c.length - 1] = { role: 'npc', text: streamingRef.current, streaming: true }; return c; });
+          const parsed = parseNpcSpeech(streamingRef.current);
+          setLines(ls => { const c = [...ls]; c[c.length - 1] = { role: 'npc', text: parsed.text, actionText: parsed.actionText, streaming: true }; return c; });
         }
       });
-      setLines(ls => { const c = [...ls]; c[c.length - 1] = { role: 'npc', text: reply }; return c; });
+      setLines(ls => { const c = [...ls]; c[c.length - 1] = { role: 'npc', text: reply.text, actionText: reply.actionText }; return c; });
     } catch {
       setLines(ls => { const c = [...ls]; c[c.length - 1] = { role: 'npc', text: '……我曾经追过一个孩子，她跳进了缸里。我没有捞她。这一次——你们俩，让她回去。代价：你下一世化为我，永与你刚才说的那东西作伴。'};return c; });
     }
@@ -527,16 +565,24 @@ export const DialogueScene: React.FC<{ entityId: string; onAction?: (text: strin
           className={`dialogue-log ${fearVisualOn ? 'fear-distortion' : ''}`}
           ref={logRef}
         >
-          {lines.map((l, i) => (
-            <div key={i} className={`line line-${l.role} ${l.streaming ? 'streaming' : ''}`}>
-              {l.role === 'action'
-                ? <span className="action-tag">动作</span>
-                : l.role === 'narration'
-                  ? <span className="narration-tag">旁白</span>
-                  : <span className="speaker">{l.role === 'user' ? S.playerName : speakerName}</span>}
-              {l.text}
-            </div>
-          ))}
+          {lines.map((l, i) => {
+            const npcLine = l.role === 'npc' && !l.actionText ? parseNpcSpeech(l.text) : undefined;
+            const npcAction = l.actionText ?? npcLine?.actionText;
+            const npcText = npcLine?.text ?? l.text;
+            return (
+              <div key={i} className={`line line-${l.role} ${l.streaming ? 'streaming' : ''}`}>
+                {l.role === 'action'
+                  ? <span className="action-tag">动作</span>
+                  : l.role === 'narration'
+                    ? <span className="narration-tag">旁白</span>
+                    : <span className="speaker">{l.role === 'user' ? S.playerName : speakerName}</span>}
+                {l.role === 'npc' && npcAction && (
+                  <div className="npc-action-text">{npcAction}</div>
+                )}
+                {l.role === 'npc' ? npcText : l.text}
+              </div>
+            );
+          })}
         </div>
 
         {/* 偷渡客 · 给凭证按钮 */}
@@ -613,12 +659,14 @@ export const DialogueScene: React.FC<{ entityId: string; onAction?: (text: strin
                 const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
                 // 1) 沈渡强制台词
-                const husbandLine = '一起走吧婉棠，我一定可以带你离开这个地方。';
+                const husbandLine = locale === 'en'
+                  ? "Come with me, Wantang. I know I can take you out of this place."
+                  : '一起走吧婉棠，我一定可以带你离开这个地方。';
                 setLines(ls => [...ls, { role: 'user', text: husbandLine }]);
                 await wait(1500);
 
                 // 2) 林晚棠强制回应（她心里清楚契约，只能轻轻嗯一声）
-                const wifeLine = '……嗯……';
+                const wifeLine = locale === 'en' ? '...mm.' : '……嗯……';
                 setLines(ls => [...ls, { role: 'npc', text: wifeLine }]);
                 // 写进 PersonaState 历史，让后续对话里她记得这句承诺
                 usePersonaStore.getState().pushHistory('linwantang', husbandLine, wifeLine);
@@ -632,7 +680,9 @@ export const DialogueScene: React.FC<{ entityId: string; onAction?: (text: strin
                 // 4) 旁白：一起离开古槐
                 setLines(ls => [...ls, {
                   role: 'narration',
-                  text: '你握紧她的手。她的指节凉得像水。——你们一起离开了古槐。'
+                  text: locale === 'en'
+                    ? 'You tighten your grip on her hand. Her knuckles are cold as water. Together, you leave the ancient locust tree.'
+                    : '你握紧她的手。她的指节凉得像水。——你们一起离开了古槐。'
                 }]);
                 await wait(1600);
 
@@ -653,28 +703,28 @@ export const DialogueScene: React.FC<{ entityId: string; onAction?: (text: strin
         )}
 
         <div className="input-row">
-          <span className="input-tag input-tag-talk">说</span>
+          <span className="input-tag input-tag-talk">{S.talkTag}</span>
           <input
             value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
             disabled={busy}
-            placeholder={busy ? S.inputBusy : '对她说点什么……'}
+            placeholder={busy ? S.inputBusy : S.npcTalkPlaceholder}
             className="input-field"
           />
           <button onClick={send} disabled={busy} className="send-btn">{S.send}</button>
         </div>
         <div className="input-row">
-          <span className="input-tag input-tag-act">做</span>
+          <span className="input-tag input-tag-act">{S.actTag}</span>
           <input
             value={actionInput}
             onChange={e => setActionInput(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendAction(); } }}
             disabled={busy}
-            placeholder='动作：看看树根 / 拿起石子 / 走开 ……'
+            placeholder={S.dialogueActionPlaceholder}
             className="input-field"
           />
-          <button onClick={sendAction} disabled={busy} className="send-btn">行动</button>
+          <button onClick={sendAction} disabled={busy} className="send-btn">{S.action}</button>
         </div>
     </>
   );

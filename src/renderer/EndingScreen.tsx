@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BranchGraph } from './BranchGraph';
 import { ACHIEVEMENT_CATALOG, useAchievementStore } from '@/state/Achievements';
+import type { Locale } from '@/i18n/strings';
 
 export interface EndingData {
   id: string;
@@ -38,6 +39,36 @@ export const SENTRY_PRELUDE_WITH_WIFE: string[] = [
   '——',
   '往生门已经在那里了。',
   '你和她被推到门前。'
+];
+
+export const SENTRY_PRELUDE_SOLO_EN: string[] = [
+  'You hear a bell ring in the distance. Only once.',
+  'In the fog, a row of faceless figures slowly rises: grey armor, grey blades, grey robes.',
+  'You try to step back. Your legs will not move.',
+  'Two sentries seize your arms. Their hands are cold as the water in the jar.',
+  'Half dragged, half carried, you are taken deeper along the main road.',
+  'You pass the souls you spoke with.',
+  'Old Zhang lifts his eyes once, then lowers his head again.',
+  'Flower Granny places a paper flower on the ground.',
+  'Xiaoyuan does not look at you. She is still counting the strokes of her character.',
+  'You try to shout. No sound comes out.',
+  '--',
+  'The Gate of Rebirth is already there.',
+  'You are pushed before it.'
+];
+
+export const SENTRY_PRELUDE_WITH_WIFE_EN: string[] = [
+  'You hear a bell ring in the distance. Only once.',
+  'In the fog, a row of faceless figures slowly rises: grey armor, grey blades, grey robes.',
+  'By instinct, you put your wife behind you. It is useless.',
+  'Four grey hands seize the two of you. They are cold as the water in the jar.',
+  'She does not struggle.',
+  'You turn to look at her. She smiles at you, and there is something in her eyes you cannot understand.',
+  'The two of you are dragged deeper along the main road.',
+  'The sentries walk with perfect steadiness. The fog closes behind you.',
+  '--',
+  'The Gate of Rebirth is already there.',
+  'You and she are pushed before it.'
 ];
 
 export const ENDINGS: Record<string, EndingData> = {
@@ -286,12 +317,228 @@ export const ENDING_FOUR_HAIRPIN: EndingData = {
   ]
 };
 
+export const ENDINGS_EN: Record<string, EndingData> = {
+  one: {
+    id: 'one',
+    title: 'Ending One · Alone Into Rebirth',
+    subtitle: '--He never found her, and stepped into the next life first.',
+    paragraphs: [
+      'You stand before the Gate of Rebirth.',
+      'There is no wind, no light, not even the sound of footsteps.',
+      'You look back at the grey road you walked. It seems as long as a lifetime, and as brief as a blink.',
+      'She is not on the road.',
+      'Every soul you asked has never seen her.',
+      'You no longer know whether she is somewhere on this road, searching for you too.',
+      '',
+      '"Wantang." You call her name softly.',
+      'The fog swallows the two syllables.',
+      '',
+      'In life, you promised her you could wait for anything. But you could not wait for this.',
+      'You lasted so long.',
+      'In the end, you still left first.',
+      'You were the one who collapsed beside her sickbed. Your heart stopped first. You were the one who failed to hold on.',
+      '',
+      'You think: if she is still in the living world now...',
+      'She will wake alone and reach for the bed where your breathing has stopped.',
+      'She will take medicine alone, receive injections alone, sit by the ward window alone, waiting for someone who will not come.',
+      '',
+      'You are sorry.',
+      'The "I will stay with you" you promised her has been broken by you first.',
+      '',
+      'You raise a hand and touch your face. It is cold.',
+      '--',
+      'You push the gate open and walk in.',
+      'Beyond it is darkness without end.',
+      'The last thing you think of is the fine crease beside her eye when she smiles.',
+      'You are afraid that in the next life, you will forget even that.'
+    ]
+  },
+  two: {
+    id: 'two',
+    title: 'Ending Two · Toward Rebirth · Wife Taken by the Contract',
+    subtitle: '--Until the last moment, he never knew what she had done for him.',
+    paragraphs: [
+      'You hold her hand and stand together before the Gate of Rebirth.',
+      '"Together," you say.',
+      'She lifts her eyes to you.',
+      'She smiles, and something in that smile is wrong, but you do not understand it in time.',
+      'The two of you step forward.',
+      '',
+      'At the final moment, grey gathers from both sides of the fog.',
+      'Wuchang\'s hand falls on her shoulder.',
+      '"She cannot take this road."',
+      'Only that sentence.',
+      '',
+      'Your hand is still holding hers.',
+      'You feel her fingers slipping from your palm one by one.',
+      '"Wantang?"',
+      'You instinctively pull her back.',
+      'She will not move.',
+      'Her whole arm is being swallowed by the fog behind her.',
+      '"Husband," she says, "go first."',
+      '"What do you mean, go first?"',
+      'You try to rush forward and grab her, but your feet are already no longer on the ground. The Gate of Rebirth drags you inward.',
+      'You hear yourself shouting.',
+      'You do not know what you shouted.',
+      'Perhaps her name. Perhaps a hundred times.',
+      'Perhaps: Wuchang, give her back to me.',
+      'Perhaps also: I am sorry. You do not know why you said sorry.',
+      '',
+      'The fog closes.',
+      'Her face fades inside it: first the outline, then the color, then nothing.',
+      'Only her final smile remains.',
+      'You will think about that smile for the rest of your life and never understand it.',
+      '--',
+      'When the gate pulls you in, your tears fly sideways.',
+      'It is the first time in your life you have cried so helplessly.',
+      'You never cried in front of your wife.',
+      'Now she is no longer there.',
+      '',
+      'You do not know that from the beginning, she never intended to leave with you.',
+      'You do not know that when Wuchang\'s hand touched her shoulder, she quietly let out a breath.',
+      'You do not know that she traded her eternal soul for your chance to return.',
+      '',
+      'You only know that in the final second of falling, you hear her say, very softly:',
+      '"I am sorry."',
+      '',
+      'You will never know what she was apologizing for.'
+    ]
+  },
+  three: {
+    id: 'three',
+    title: 'Ending Three · Smuggled Out, Memory Lost · Wife Already Gone',
+    subtitle: '--He traded all memory for one life, and forgot her too.',
+    paragraphs: [
+      'You nod.',
+      'The smuggler pushes the bowl toward you. "Drink."',
+      'The water is black as the water in the jar.',
+      'You see your face tremble on its surface, and then--',
+      'Nothing.',
+      '--',
+      'When you open your eyes, you are staring at the hospital ceiling.',
+      'A nurse comes in to change your medicine. She says you were unconscious for three days.',
+      'You want to ask her something, but you do not know what to ask.',
+      'You cannot say any name except your own.',
+      'You do not remember whose husband you are.',
+      'You do not remember waiting for anyone.',
+      '',
+      'Walking down the corridor, you see a notice pasted outside a ward.',
+      '"Lin Wantang, deceased."',
+      'You pause and stare at the four words.',
+      'You do not know her.',
+      '',
+      'You walk away.'
+    ]
+  },
+  four: {
+    id: 'four',
+    title: 'Ending Four · Smuggled Out, Memory Kept · Wife Already Gone',
+    subtitle: '--He remembers everything. She is no longer there.',
+    paragraphs: [
+      'You hand over the paper ticket, stiff with cold.',
+      'The smuggler sniffs the paper, narrows his eyes, and says, "...from the bottom of the jar. Real."',
+      'He tucks the ticket into his sleeve. This time, he does not push the black-water bowl toward you.',
+      '"Your trip," he says, "is spared. Not many bring a proper pass in three hundred years."',
+      'He leads you onto the polished stone path, a narrow fog road wide enough for one person.',
+      'Halfway through the thinning mist, you hear the sound of a monitor.',
+      '--',
+      'You open your eyes.',
+      'The orange you peeled halfway for her is still on the bedside table. The lab report is still there.',
+      'You get out of bed and follow the familiar corridor to her ward.',
+      'The bed is still there. The sheets have been changed.',
+      '"Your wife..." the nurse cannot finish.',
+      'You sit beside the bed where she once lay for a long time.',
+      '',
+      'You remember everything.',
+      'The way she said "husband." Her smile. Her hand.',
+      'The last time she touched the bandage on your knuckles.',
+      '',
+      'You remember it all.',
+      'She is gone.',
+      'You sit there. You do not cry.',
+      'You simply remember.'
+    ]
+  },
+  five: {
+    id: 'five',
+    title: 'Ending Five · Smuggler Takes Both · Wuchang Takes His Wife',
+    subtitle: '--He will never know that she never meant to leave with him.',
+    paragraphs: [
+      'The smuggler takes the hairpin and falls silent for a long time.',
+      '"This trip," he lifts his eyes, "two people. I will send you."',
+      'You hold your wife\'s hand and walk together toward the side path.',
+      'The fog is thick. The shadow of a boat slowly shows itself.',
+      'Just as you are about to step aboard--',
+      'Grey rises from both sides of the mist.',
+      'It is Wuchang.',
+      'He does not look at you. He looks only at her.',
+      '"Her contract," he says, "is not over."',
+      'Your wife looks at you and smiles.',
+      '"Husband," she says, "go first."',
+      'She is pulled backward. Your hand fails to catch her.',
+      'The boat moves. The fog closes.',
+      'Her final words are eaten by the mist.',
+      '--',
+      'You open your eyes to the hospital ceiling.',
+      'The monitor beeps regularly. Morning light is bright outside the window.',
+      'You think she has returned too.',
+      'You get out of bed and walk down the corridor to her ward.',
+      'The bed is empty. The sheets have been taken away.',
+      '"Your wife..." the nurse cannot finish.',
+      '',
+      'You sit down.',
+      'You do not know that she never truly meant to go with you.',
+      'You do not know that she had already traded her eternal soul to Wuchang--',
+      'Only for your life.',
+      '',
+      'You thought she wanted, at least once, to leave with you.',
+      'You do not know.',
+      'You will never know.'
+    ]
+  },
+  six: {
+    id: 'six',
+    title: 'Ending Six · Becoming Wuchang',
+    subtitle: '--With the next life, he sends her back to the living world.',
+    paragraphs: [
+      'You say, "I sign."',
+      'Wuchang does not nod. He only raises a hand. A faint grey light spills from his sleeve and washes over you and Lin Wantang. It is the rebirth decree.',
+      'You hear your wife breathing beside your ear. She does not struggle. She says "husband", her voice light as paper.',
+      '--',
+      'You open your eyes to the hospital ceiling. The heart monitor beeps steadily.',
+      'You get out of bed and follow the familiar corridor to your wife\'s ward. She lies there, pale-faced, slowly opening her eyes. When she sees you, she smiles.',
+      'You rush over and hold her. You say many things that do not quite make sense. She only nods, sometimes smiles, and reaches out to touch the knuckles that have not yet healed.',
+      'You grow tired, and so does she. She falls asleep slowly in your arms.',
+      'The monitor sound changes from a neat beep--beep--beep into something longer, thinner, slower--',
+      '--flat.',
+      '',
+      'You lower your head and look at her face. She is still smiling.',
+      '',
+      'In your heart, you know exactly where the next station is.'
+    ]
+  }
+};
+
+export const ENDING_FOUR_HAIRPIN_EN: EndingData = {
+  ...ENDINGS_EN.four,
+  paragraphs: [
+    'You hand over the rusted hairpin. Near its head is a faint character: "Xi."',
+    'The smuggler freezes. The merchant\'s practiced smile slips from his face.',
+    'He takes it, and his hand trembles once. For a long time, he says nothing.',
+    'He lowers his head and rubs the hairpin, murmuring a name no one can hear clearly.',
+    '"This time," he lifts his damp eyes to you, "I owe you."',
+    '"Your trip," he says, drawing the bowl back, "I will not take your memories."',
+    ...ENDINGS_EN.four.paragraphs.slice(4)
+  ]
+};
+
 const FADE_STEP_MS = 1500;
 
-export const EndingScreen: React.FC<{ data: EndingData; onRestart: () => void }> = ({ data, onRestart }) => {
+export const EndingScreen: React.FC<{ data: EndingData; locale: Locale; onRestart: () => void }> = ({ data, locale, onRestart }) => {
   const [visible, setVisible] = useState(0);
   const allShown = visible >= data.paragraphs.length;
   const scrollRef = useRef<HTMLDivElement>(null);
+  const isSeparator = (p: string) => p === '——' || p === '--';
 
   useEffect(() => {
     if (visible >= data.paragraphs.length) return;
@@ -329,12 +576,12 @@ export const EndingScreen: React.FC<{ data: EndingData; onRestart: () => void }>
             <p
               key={i}
               style={{
-                fontSize: p === '——' ? 14 : 17,
+                fontSize: isSeparator(p) ? 14 : 17,
                 lineHeight: 2.1,
-                color: p === '——' ? '#5a5a52' : 'var(--text-primary)',
+                color: isSeparator(p) ? '#5a5a52' : 'var(--text-primary)',
                 letterSpacing: '0.05em',
                 marginBottom: p === '' ? 0 : 22,
-                textAlign: p === '——' ? 'center' : 'left',
+                textAlign: isSeparator(p) ? 'center' : 'left',
                 animation: 'endingParaIn 1.6s ease-out'
               }}
             >
@@ -365,7 +612,7 @@ export const EndingScreen: React.FC<{ data: EndingData; onRestart: () => void }>
             <BranchGraph currentEnding={data.id} />
 
             {/* 成就栏：已解锁高亮，未解锁灰色。跨周目保留，硬重置才清。 */}
-            <AchievementShowcase />
+            <AchievementShowcase locale={locale} />
 
             <div style={{ marginTop: 36 }}>
               <button
@@ -378,7 +625,7 @@ export const EndingScreen: React.FC<{ data: EndingData; onRestart: () => void }>
                   cursor: 'pointer'
                 }}
               >
-                重 新 开 始
+                {locale === 'en' ? 'Start a new run' : '重 新 开 始'}
               </button>
             </div>
           </div>
@@ -403,7 +650,7 @@ export const EndingScreen: React.FC<{ data: EndingData; onRestart: () => void }>
 // 列出所有注册在 ACHIEVEMENT_CATALOG 里的成就。
 // 已解锁的高亮（金橙色 + ✦），未解锁的灰显（? + 暗淡描述）。
 // 跨周目保留——软重置不清，硬重置才清。
-const AchievementShowcase: React.FC = () => {
+const AchievementShowcase: React.FC<{ locale: Locale }> = ({ locale }) => {
   const unlocked = useAchievementStore(s => s.unlocked);
   const catalog = Object.values(ACHIEVEMENT_CATALOG);
   const total = catalog.length;
@@ -412,12 +659,14 @@ const AchievementShowcase: React.FC = () => {
   return (
     <div style={{ marginTop: 32, textAlign: 'left' }}>
       <div style={achievementHeader}>
-        <span style={{ letterSpacing: '0.3em' }}>隐藏成就</span>
+        <span style={{ letterSpacing: '0.3em' }}>{locale === 'en' ? 'Hidden Achievements' : '隐藏成就'}</span>
         <span style={{ fontSize: 11, opacity: 0.6, letterSpacing: '0.15em' }}>{got} / {total}</span>
       </div>
       <div style={achievementGrid}>
         {catalog.map(a => {
           const isUnlocked = !!unlocked[a.id];
+          const title = locale === 'en' ? a.titleEn ?? a.title : a.title;
+          const desc = locale === 'en' ? a.descEn ?? a.desc : a.desc;
           return (
             <div
               key={a.id}
@@ -432,7 +681,7 @@ const AchievementShowcase: React.FC = () => {
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
                 <span style={{ fontSize: 14 }}>{isUnlocked ? '✦' : '?'}</span>
                 <strong style={{ fontSize: 13, letterSpacing: '0.18em' }}>
-                  {isUnlocked ? a.title : '???'}
+                  {isUnlocked ? title : '???'}
                 </strong>
               </div>
               <div style={{
@@ -441,7 +690,7 @@ const AchievementShowcase: React.FC = () => {
                 opacity: isUnlocked ? 0.85 : 0.55,
                 letterSpacing: isUnlocked ? 'normal' : '0.3em'
               }}>
-                {isUnlocked ? a.desc : '******'}
+                {isUnlocked ? desc : '******'}
               </div>
             </div>
           );

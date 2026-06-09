@@ -28,7 +28,7 @@ function writeOverride(key: string, content: string): void {
 async function readPersona(npcId: string, file: PersonaFile, locale: Locale = 'zh'): Promise<string> {
   const key = `persona:${npcId}:${file}:${locale}`;
   const override = readOverride(key);
-  if (override !== null) return override;
+  if (override !== null && override.trim() !== '') return override;
   // 优先 locale 文件，再 fallback 到无后缀
   const localized = await fetchText(`/personas/${npcId}/${file}.${locale}.txt`);
   if (localized) return localized;

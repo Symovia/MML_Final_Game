@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import type { Locale } from '@/i18n/strings';
 
 // `**xxx**` 标记 → 渲染时变成红色加粗的执念点缀色
 const ACT_ONE: string[] = [
@@ -15,6 +16,20 @@ const ACT_TWO: string[] = [
   '你意识到这一切不能这么结束。你深爱的妻子**林晚棠**还在等着你。'
 ];
 
+const ACT_ONE_EN: string[] = [
+  'Your name is Shen Du. Your wife **Lin Wantang** was diagnosed with cancer. Day after day, you stayed beside her until one day your own body gave out from exhaustion.',
+  'When you open your eyes again, it is as if your soul has slipped out of its shell. You see doctors pushing your body toward emergency care while you float above them like a ghost. The hospital corridor slowly becomes a grey, dust-covered road; the living blur into shadows. You follow the doctors to the doors of the resuscitation room, push them open, and find not an operating room, but Huangquan Road.',
+  'You have to get out. Your wife is still waiting in the ward.'
+];
+
+const ACT_TWO_EN: string[] = [
+  'This is not the operating room. This is Huangquan Road.',
+  'Ahead stands a great gate lit by a dim glow. Its lintel reads: Gate of Rebirth.',
+  'A sentry says, "All souls here must listen: you are dead. Do not cling to what has passed. Before **12:00**, go through the Gate of Rebirth and be born again. If you do not, Lord Wuchang will come to seize your soul."',
+  'It is now 11:30.',
+  'You understand that this cannot end here. Your beloved wife **Lin Wantang** is still waiting.'
+];
+
 // 把 `**xxx**` 转成红色加粗 span
 function renderEmphasis(text: string): React.ReactNode {
   const parts = text.split(/\*\*([^*]+)\*\*/g);
@@ -27,12 +42,17 @@ function renderEmphasis(text: string): React.ReactNode {
 
 const FADE_STEP_MS = 1600;
 
-export const Prologue: React.FC<{ onContinue: () => void }> = ({ onContinue }) => {
+export const Prologue: React.FC<{ locale: Locale; onContinue: () => void }> = ({ locale, onContinue }) => {
   const [act, setAct] = useState<1 | 2>(1);
   const [visible, setVisible] = useState(0);
 
-  const paragraphs = act === 1 ? ACT_ONE : ACT_TWO;
+  const paragraphs = locale === 'en'
+    ? (act === 1 ? ACT_ONE_EN : ACT_TWO_EN)
+    : (act === 1 ? ACT_ONE : ACT_TWO);
   const allShown = visible >= paragraphs.length;
+  const pushDoorText = locale === 'en' ? 'Push open that door' : '推开那扇门';
+  const beginText = locale === 'en' ? 'I have to find a way back to the living world.' : '我要找到重返阳间的方法！';
+  const skipText = locale === 'en' ? 'Click / Space to advance' : '点击 / 空格 跳过';
 
   useEffect(() => {
     if (visible >= paragraphs.length) return;
@@ -63,7 +83,7 @@ export const Prologue: React.FC<{ onContinue: () => void }> = ({ onContinue }) =
     return () => window.removeEventListener('keydown', h);
   }, [allShown, act, paragraphs.length, onContinue]);
 
-  const isClockLine = (line: string) => /^现在是\s*11:30/.test(line);
+  const isClockLine = (line: string) => /^(现在是|It is now)\s*11:30/.test(line);
 
   return (
     <div
@@ -101,13 +121,13 @@ export const Prologue: React.FC<{ onContinue: () => void }> = ({ onContinue }) =
       <div style={{ marginTop: 40, minHeight: 48 }}>
         {allShown ? (
           act === 1 ? (
-            <button onClick={advanceToActTwo} style={btnStyle}>推开那扇门</button>
+            <button onClick={advanceToActTwo} style={btnStyle}>{pushDoorText}</button>
           ) : (
-            <button onClick={onContinue} style={btnStyle}>我要找到重返阳间的方法！</button>
+            <button onClick={onContinue} style={btnStyle}>{beginText}</button>
           )
         ) : (
           <div style={{ fontSize: 11, color: 'var(--text-faint)', letterSpacing: '0.3em' }}>
-            点击 / 空格 跳过
+            {skipText}
           </div>
         )}
       </div>

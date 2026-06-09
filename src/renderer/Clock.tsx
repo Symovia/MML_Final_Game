@@ -1,12 +1,16 @@
 import React, { useEffect, useState } from 'react';
+import { STRINGS } from '@/i18n/strings';
 import { useGameStore } from '@/state/Game';
+import { useSettingsStore } from '@/state/Settings';
 
 const START_SECONDS = (11 * 60 + 30) * 60;   // 测试期：从 11:30 开始
 const END_SECONDS = 12 * 60 * 60;            // 12:00:00 封顶
 
 export const Clock: React.FC = () => {
   const startedAt = useGameStore(s => s.clockStartedAt);
+  const locale = useSettingsStore(s => s.locale);
   const [, setTick] = useState(0);
+  const S = STRINGS[locale];
   useEffect(() => {
     if (!startedAt) return;
     const id = setInterval(() => setTick(t => t + 1), 1000);
@@ -30,7 +34,7 @@ export const Clock: React.FC = () => {
       color: isDeadline ? '#b04a3c' : '#b5a07a',
       borderColor: isDeadline ? 'rgba(176,74,60,0.7)' : 'rgba(181,160,122,0.5)'
     }}>
-      <span style={tagStyle}>{isDeadline ? '已过 12:00:00' : '现在时刻'}</span>
+      <span style={tagStyle}>{isDeadline ? S.pastNoon : S.currentTime}</span>
       <span style={timeStyle}>{display}</span>
     </div>
   );

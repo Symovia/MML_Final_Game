@@ -1,21 +1,36 @@
 import React from 'react';
 import { useNotebookStore } from '@/state/Notebook';
+import { useSettingsStore } from '@/state/Settings';
 
 export const NotebookPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const entries = useNotebookStore(s => s.entries);
+  const locale = useSettingsStore(s => s.locale);
   const sorted = [...entries].sort((a, b) => a.addedAt - b.addedAt);
+  const text = locale === 'en'
+    ? {
+        title: 'Notebook',
+        close: '× Close',
+        empty: '(The notebook is still empty. Talk with the souls nearby; important things you hear will be recorded here.)',
+        separator: ':'
+      }
+    : {
+        title: '笔 记 本',
+        close: '× 合上',
+        empty: '（本子还是空的。多和那几位魂聊聊，听到要紧的话会自动记下来。）',
+        separator: '：'
+      };
 
   return (
     <div style={backdrop} onClick={onClose}>
       <div style={panel} onClick={e => e.stopPropagation()}>
         <header style={header}>
-          <h2 style={title}>笔 记 本</h2>
-          <button style={closeBtn} onClick={onClose}>× 合上</button>
+          <h2 style={title}>{text.title}</h2>
+          <button style={closeBtn} onClick={onClose}>{text.close}</button>
         </header>
 
         {sorted.length === 0 && (
           <div style={emptyHint}>
-            （本子还是空的。多和那几位魂聊聊，听到要紧的话会自动记下来。）
+            {text.empty}
           </div>
         )}
 
@@ -23,7 +38,7 @@ export const NotebookPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =>
           <div key={item.id} style={clueLine}>
             <span style={clueIndex}>{String(idx + 1).padStart(2, '0')}</span>
             <div style={clueBody}>
-              <span style={clueSource}>{item.source}：</span>
+              <span style={clueSource}>{item.source}{text.separator}</span>
               <span style={clueText}>"{item.summary}"</span>
             </div>
           </div>

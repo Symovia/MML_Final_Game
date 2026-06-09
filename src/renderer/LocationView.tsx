@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LOCATIONS, type LocationId } from '@/world/locations';
-import { entitiesAt, displayName, entityHint, GENERIC_NAME_QUESTIONS, type EntityDef } from '@/world/entities';
+import { exitLabel, LOCATIONS, locationAmbient, locationObserve, locationTitle, locationZone, type LocationId } from '@/world/locations';
+import { entitiesAt, displayName, entityExamineText, entityHint, GENERIC_NAME_QUESTIONS, type EntityDef } from '@/world/entities';
 import { locationField } from '@/state/Overrides';
 import { useGameStore } from '@/state/Game';
 import { DialogueScene } from './DialogueScene';
@@ -12,6 +12,7 @@ import { useEchoStore } from '@/state/WorldEcho';
 import { useSettingsStore } from '@/state/Settings';
 import { useAchievementStore } from '@/state/Achievements';
 import { simulateAction, type SceneSimError } from '@/llm/SceneSimClient';
+import { STRINGS } from '@/i18n/strings';
 
 interface LogEntry { kind: 'scene' | 'player' | 'system'; text: string; }
 
@@ -112,6 +113,8 @@ export const LocationView: React.FC = () => {
   const pickUp = useGameStore(s => s.pickUp);
   const enterDialogue = useGameStore(s => s.enterDialogue);
   const leaveDialogue = useGameStore(s => s.leaveDialogue);
+  const locale = useSettingsStore(s => s.locale);
+  const S = STRINGS[locale];
 
   const state = useGameStore.getState();
   const loc = LOCATIONS[cur];
@@ -127,6 +130,7 @@ export const LocationView: React.FC = () => {
   const [input, setInput] = useState('');
   const logRef = useRef<HTMLDivElement>(null);
   const lastLocRef = useRef<LocationId | null>(null);
+  const lastLocaleRef = useRef<string | null>(null);
   const lastRunRef = useRef<number>(runCount);
 
   // 新一轮：把所有对话/旁白历史一并清掉，但保留当前场景的开场描述。
@@ -134,22 +138,25 @@ export const LocationView: React.FC = () => {
     if (lastRunRef.current === runCount) return;
     lastRunRef.current = runCount;
     lastLocRef.current = cur;
+    lastLocaleRef.current = locale;
     setInput('');
     setLog([
-      { kind: 'system', text: `—— ${locationField(loc.id, 'title', loc.title)} ——` },
-      { kind: 'scene', text: locationField(loc.id, 'ambient', loc.ambient) }
+      { kind: 'system', text: `—— ${locationTitle(loc.id, locale, locationField(loc.id, 'title', loc.title))} ——` },
+      { kind: 'scene', text: locationAmbient(loc.id, locale, locationField(loc.id, 'ambient', loc.ambient)) }
     ]);
-  }, [runCount]);
+  }, [runCount, locale, loc, cur]);
 
   useEffect(() => {
-    if (lastLocRef.current === cur) return;
+    if (lastLocRef.current === cur && lastLocaleRef.current === locale) return;
+    const localeChanged = lastLocRef.current === cur && lastLocaleRef.current !== locale;
     lastLocRef.current = cur;
-    setLog(l => [
-      ...l,
-      { kind: 'system', text: `—— ${locationField(loc.id, 'title', loc.title)} ——` },
-      { kind: 'scene', text: locationField(loc.id, 'ambient', loc.ambient) }
-    ]);
-  }, [cur]);
+    lastLocaleRef.current = locale;
+    const nextLog: LogEntry[] = [
+      { kind: 'system', text: `—— ${locationTitle(loc.id, locale, locationField(loc.id, 'title', loc.title))} ——` },
+      { kind: 'scene', text: locationAmbient(loc.id, locale, locationField(loc.id, 'ambient', loc.ambient)) }
+    ];
+    setLog(l => localeChanged ? nextLog : [...l, ...nextLog]);
+  }, [cur, locale, loc]);
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' });
@@ -167,7 +174,7 @@ export const LocationView: React.FC = () => {
 
     // 特例：在水缸场景里说出"芮汐" → 石水缸震颤，解锁「探索水缸」按钮
     if (cur === 'water_tank_path' && /芮汐/.test(text) && !flags.tank_ruixi_triggered) {
-      append({ kind: 'scene', text: '石水缸：（缸壁微微震颤了一下。黑水里浮起一圈极小的涟漪——像水底有人在屏住的气，被你这一声唤碎了。几片碎贝壳的影子一闪而过，又沉下去。）' });
+      append({ kind: 'scene', text: S.stoneVatAwakened });
       setFlag('tank_ruixi_triggered', true);
       return;
     }
@@ -204,11 +211,11 @@ export const LocationView: React.FC = () => {
       const e = err as SceneSimError;
       const reason =
         e?.kind === 'timeout'
-          ? '响应超时。模型可能正在加载，请稍后再试'
+          ? S.sceneSimTimeout
           : e?.kind === 'bad_response'
-            ? '返回为空。请稍后重试'
-            : '未连接。请确认 Ollama 已安装并运行，且已导入 scene-qwen3b';
-      append({ kind: 'scene', text: `（场景模拟器${reason}。）` });
+            ? S.sceneSimBadResponse
+            : S.sceneSimDisconnected;
+      append({ kind: 'scene', text: S.sceneSimError(reason) });
       console.warn('[scene-qwen3b]', e);
     } finally {
       setThinking(false);
@@ -223,13 +230,13 @@ export const LocationView: React.FC = () => {
         //   1) loc.observe[] 全部条目（无论之前看过几条，都列出，用来看全貌）
         //   2) 在场对象（NPC + 物体）的 hint，用一行一条的代称式概览
         const lines: string[] = [];
-        const observeLines = locationField(loc.id, 'observe', loc.observe) as string[];
+        const observeLines = locationObserve(loc.id, locale, locationField(loc.id, 'observe', loc.observe) as string[]);
         for (const line of observeLines) lines.push(line);
         if (here.length > 0) {
-          lines.push('——你在场的还能瞥见：');
+          lines.push(S.visibleThingsHeader);
           for (const e of here) {
             const who = displayName(e, known);
-            lines.push(`· ${who}：${entityHint(e)}`);
+            lines.push(`· ${who}: ${entityHint(e)}`);
           }
         }
         // 把 observed 计数推到上限，避免后面"再没什么新东西"的重复提示乱套
@@ -240,9 +247,9 @@ export const LocationView: React.FC = () => {
       }
       case 'examine': {
         const e = here.find(x => x.id === r.entityId);
-        if (!e) { append({ kind: 'scene', text: '（什么也没看见。）' }); return; }
+        if (!e) { append({ kind: 'scene', text: S.nothingSeen }); return; }
         if (e.kind === 'object' && e.examineText) {
-          append({ kind: 'scene', text: e.examineText(useGameStore.getState()) });
+          append({ kind: 'scene', text: entityExamineText(e, useGameStore.getState()) ?? entityHint(e) });
         } else {
           append({ kind: 'scene', text: entityHint(e) });
         }
@@ -254,11 +261,11 @@ export const LocationView: React.FC = () => {
         return;
       }
       case 'shout': {
-        append({ kind: 'scene', text: '（你的声音在灰雾里散开，像被人按下去。）' });
+        append({ kind: 'scene', text: S.voiceFades });
         if (cur === 'ancient_tree' && /林晚棠|晚棠|老婆|妻子|阿棠/.test(r.content)) {
           setFlag('linwantang_revealed', true);
           useGameStore.getState().markKnown('linwantang');
-          append({ kind: 'scene', text: '树根的阴影里有极轻的吸气声——她在的。' });
+          append({ kind: 'scene', text: S.rootsBreath });
         }
         return;
       }
@@ -281,7 +288,7 @@ export const LocationView: React.FC = () => {
           void runMainRoadSim(original);
           return;
         }
-        append({ kind: 'scene', text: '（你想了想，没找到该往哪儿走、该看什么、该跟谁说。试试"走向那个老人"、"看看四周"、"找婆婆说话"。）' });
+        append({ kind: 'scene', text: S.unknownActionHint });
         return;
       }
     }
@@ -294,8 +301,8 @@ export const LocationView: React.FC = () => {
       <SceneBackground npcId={activeEntity?.npcId ?? cur} />
       <div className="dialogue-wrap">
         <header className="scene-title">
-          <h2 className="scene-title-zh">{locationField(loc.id, 'title', loc.title)}</h2>
-          <p className="scene-title-desc">{locationField(loc.id, 'zone', loc.zone)}</p>
+          <h2 className="scene-title-zh">{locationTitle(loc.id, locale, locationField(loc.id, 'title', loc.title))}</h2>
+          <p className="scene-title-desc">{locationZone(loc.id, locale, locationField(loc.id, 'zone', loc.zone))}</p>
         </header>
 
         {!activeNpcId && (
@@ -327,12 +334,12 @@ export const LocationView: React.FC = () => {
                     disabled={thinking}
                     onClick={() => {
                       if (thinking) return;
-                      append({ kind: 'player', text: '> 观察四周' });
+                      append({ kind: 'player', text: `> ${S.observeAround}` });
                       handle({ kind: 'observe' }, '观察四周');
                     }}
                     style={observeActionBtn}
                   >
-                    观察四周
+                    {S.observeAround}
                   </button>
 
                   {showTankApproach && (
@@ -340,14 +347,13 @@ export const LocationView: React.FC = () => {
                       disabled={thinking}
                       onClick={async () => {
                         if (thinking) return;
-                        append({ kind: 'player', text: '> 走近石水缸' });
+                        append({ kind: 'player', text: `> ${S.approachStoneVat}` });
                         setThinking(true);
                         try {
-                          const sceneHint = '黄泉路一条岔道尽头，灰白空地中央一口青灰石缸。半人高，缸壁有裂纹与刻字「若你将被溺死在此，你觉得你会看到什么？」缸里是几乎不反光的黑水，深不见底。玩家低头看进去——水面映出的是他最害怕看到的东西。';
-                          const text = await narrate(sceneHint, '走近石缸，低头看进黑水里');
-                          append({ kind: 'scene', text: `石水缸：${text}` });
+                          const text = await narrate(S.stoneVatNarrationHint, S.stoneVatNarrationAction);
+                          append({ kind: 'scene', text: `${S.stoneVatNarrationPrefix}${text}` });
                         } catch (e) {
-                          append({ kind: 'scene', text: '石水缸：（黑水里浮起一片模糊的影子，你看不清——耳边却嗡了一声。）' });
+                          append({ kind: 'scene', text: S.stoneVatNarrationFallback });
                         } finally {
                           setThinking(false);
                           setFlag('approached_tank', true);
@@ -355,7 +361,7 @@ export const LocationView: React.FC = () => {
                       }}
                       style={tankActionBtn}
                     >
-                      走近石水缸
+                      {S.approachStoneVat}
                     </button>
                   )}
                   {showTankGrab && (
@@ -363,14 +369,14 @@ export const LocationView: React.FC = () => {
                       disabled={thinking}
                       onClick={() => {
                         if (thinking) return;
-                        append({ kind: 'player', text: '> 挣扎中拿到船票' });
-                        append({ kind: 'scene', text: '你咬牙把手伸进黑水。冷得像被针扎，影像在眼前疯狂翻——你死死攥住那张冰硬的纸片，把它从水底拽了上来。缸壁的刻字微微发亮，又暗下去。' });
+                        append({ kind: 'player', text: `> ${S.reachBoatTicket}` });
+                        append({ kind: 'scene', text: S.boatTicketTaken });
                         pickUp('boat_ticket');
                         setFlag('has_boat_ticket', true);
                       }}
                       style={tankActionBtn}
                     >
-                      挣扎中拿到船票
+                      {S.reachBoatTicket}
                     </button>
                   )}
                   {showTankExplore && (
@@ -378,14 +384,14 @@ export const LocationView: React.FC = () => {
                       disabled={thinking}
                       onClick={() => {
                         if (thinking) return;
-                        append({ kind: 'player', text: '> 探索水缸' });
-                        append({ kind: 'scene', text: '你重新走近水缸。这一次它不挡你。你的手伸进黑水，触到一根细长、生锈的东西——你把它拿了出来：一支发簪，簪头隐约能看到一个"汐"字。水面又静下去了。' });
+                        append({ kind: 'player', text: `> ${S.exploreWaterVat}` });
+                        append({ kind: 'scene', text: S.hairpinTaken });
                         pickUp('hairpin');
                         useAchievementStore.getState().unlock('got_hairpin');
                       }}
                       style={tankActionBtn}
                     >
-                      探 索 水 缸
+                      {S.exploreWaterVat}
                     </button>
                   )}
 
@@ -395,22 +401,22 @@ export const LocationView: React.FC = () => {
                       onClick={() => {
                         if (thinking) return;
                         const wifeFound = !!flags.wifeInParty;
-                        useConfirmStore.getState().ask('是否确认离开黄泉路？', () => {
+                        useConfirmStore.getState().ask(S.confirmLeaveRoad, () => {
                           setFlag(wifeFound ? 'ending_two' : 'ending_one', true);
                         });
                       }}
                       style={tankActionBtn}
-                      title="跳入往生门——主路常驻入口"
+                      title={S.reincarnateTitle}
                     >
-                      走 入 轮 回
+                      {S.reincarnate}
                     </button>
                   )}
 
                   {npcsHere.map(e => {
                     const isKnown = !!known[e.id];
                     const label = isKnown
-                      ? `找 ${displayName(e, known)} 说话`
-                      : `走向 ${displayName(e, known)}`;
+                      ? S.talkToNpc(displayName(e, known))
+                      : S.approachNpc(displayName(e, known));
                     return (
                       <button
                         key={`npc-${e.id}`}
@@ -428,7 +434,7 @@ export const LocationView: React.FC = () => {
                   })}
 
                   {visibleExits.map(ex => {
-                    const label = `前往 ${ex.label}`;
+                    const label = S.goToExit(exitLabel(loc.id, ex.to, locale, ex.label));
                     return (
                       <button
                         key={`exit-${ex.to}`}
@@ -453,11 +459,11 @@ export const LocationView: React.FC = () => {
                 value={input}
                 onChange={e => setInput(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }}
-                placeholder={thinking ? '在想……' : '想做什么？'}
+                placeholder={thinking ? S.thinking : S.actionPlaceholder}
                 disabled={thinking}
                 className="input-field"
               />
-              <button onClick={submit} disabled={thinking} className="send-btn">{thinking ? '…' : '行动'}</button>
+              <button onClick={submit} disabled={thinking} className="send-btn">{thinking ? '…' : S.action}</button>
             </div>
           </>
         )}
@@ -466,7 +472,7 @@ export const LocationView: React.FC = () => {
           <>
             <div style={leaveBar}>
               <NpcRename entity={activeEntity} known={known} />
-              <button className="send-btn" onClick={leaveDialogue}>← 离开 {displayName(activeEntity, known)}</button>
+              <button className="send-btn" onClick={leaveDialogue}>{S.leaveNpc(displayName(activeEntity, known))}</button>
             </div>
             <DialogueScene entityId={activeEntity.id} onAction={(text) => {
             // 玩家在"做"框输入的是动作 —— 不再走 LLM 意图分类，直接 regex 解析。
@@ -485,7 +491,7 @@ export const LocationView: React.FC = () => {
               leaveDialogue();
               setTimeout(() => handle(intent, text), 0);
             } else {
-              append({ kind: 'scene', text: `（"${text}" —— 想做什么没看明白。试试"看看树根"、"拿起石子"、"走开"。）` });
+              append({ kind: 'scene', text: S.dialogueUnknownActionHint(text) });
             }
           }} />
           </>

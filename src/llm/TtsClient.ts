@@ -24,6 +24,10 @@ let currentAudio: HTMLAudioElement | null = null;
 function cleanForTts(text: string): string {
   return text
     .replace(/<[^>]+>/g, ' ')
+    .replace(/（[^（）]*）/g, ' ')
+    .replace(/\([^()]*\)/g, ' ')
+    .replace(/\[[^\[\]]*\]/g, ' ')
+    .replace(/\*[^*]{0,160}\*/g, ' ')
     .replace(/\*\*/g, '')
     .replace(/\s+/g, ' ')
     .trim()
@@ -54,15 +58,26 @@ export async function playNpcVoice(npcId: string, text: string): Promise<void> {
 }
 
 async function synthesize(endpoint: string, characterId: string, text: string): Promise<Blob | null> {
-  if (endpoint.includes(':7861')) {
-    return synthesizeViaGradio(endpoint, characterId, text);
+  const settings = useSettingsStore.getState();
+  const plugin = settings.voicePlugin;
+  if (plugin.id === 'cosyvoice3-game-api') {
+    return synthesizeViaGameApi(endpoint, characterId, text, plugin.speed, plugin.seed);
   }
-  const direct = await synthesizeViaGameApi(endpoint, characterId, text).catch(() => null);
+  if (plugin.id === 'cosyvoice3-gradio') {
+    return synthesizeViaGradio(endpoint, characterId, text, plugin.speed, plugin.seed);
+  }
+  if (plugin.id === 'custom-tts-http') {
+    return synthesizeViaCustomHttp(endpoint, characterId, text, plugin.speed, plugin.seed);
+  }
+  if (endpoint.includes(':7861')) {
+    return synthesizeViaGradio(endpoint, characterId, text, plugin.speed, plugin.seed);
+  }
+  const direct = await synthesizeViaGameApi(endpoint, characterId, text, plugin.speed, plugin.seed).catch(() => null);
   if (direct) return direct;
-  return synthesizeViaGradio('http://127.0.0.1:7861', characterId, text).catch(() => null);
+  return synthesizeViaGradio('http://127.0.0.1:7861', characterId, text, plugin.speed, plugin.seed).catch(() => null);
 }
 
-async function synthesizeViaGameApi(endpoint: string, characterId: string, text: string): Promise<Blob | null> {
+async function synthesizeViaGameApi(endpoint: string, characterId: string, text: string, speed: number, seed: number): Promise<Blob | null> {
   const response = await fetch(`${endpoint}/tts`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -70,9 +85,9 @@ async function synthesizeViaGameApi(endpoint: string, characterId: string, text:
       character_id: characterId,
       text,
       mode: 'fidelity',
-      speed: 1.0,
+      speed,
       tail_guard: 'strict',
-      seed: 20260602
+      seed
     })
   });
   if (!response.ok) return null;
@@ -80,7 +95,24 @@ async function synthesizeViaGameApi(endpoint: string, characterId: string, text:
   return blob.size ? blob : null;
 }
 
-async function synthesizeViaGradio(endpoint: string, characterId: string, text: string): Promise<Blob | null> {
+async function synthesizeViaCustomHttp(endpoint: string, characterId: string, text: string, speed: number, seed: number): Promise<Blob | null> {
+  const response = await fetch(`${endpoint}/tts`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      text,
+      voice: characterId,
+      character_id: characterId,
+      speed,
+      seed
+    })
+  });
+  if (!response.ok) return null;
+  const blob = await response.blob();
+  return blob.size ? blob : null;
+}
+
+async function synthesizeViaGradio(endpoint: string, characterId: string, text: string, speed: number, seed: number): Promise<Blob | null> {
   const characterLabel = GRADIO_LABELS[characterId];
   if (!characterLabel) return null;
 
@@ -95,13 +127,13 @@ async function synthesizeViaGradio(endpoint: string, characterId: string, text: 
         '默认',
         '中',
         '默认',
-        1.0,
+        speed,
         '默认',
         '默认',
         '默认',
         '',
         '严格（短台词推荐）',
-        20260602
+        seed
       ]
     })
   });

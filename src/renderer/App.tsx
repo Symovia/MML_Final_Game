@@ -5,7 +5,17 @@ import { Prologue } from './Prologue';
 import { Clock } from './Clock';
 import { ToastHost } from './Toast';
 import { NotebookPanel } from './NotebookPanel';
-import { EndingScreen, ENDINGS, SENTRY_PRELUDE_SOLO, SENTRY_PRELUDE_WITH_WIFE, ENDING_FOUR_HAIRPIN } from './EndingScreen';
+import {
+  EndingScreen,
+  ENDINGS,
+  ENDINGS_EN,
+  SENTRY_PRELUDE_SOLO,
+  SENTRY_PRELUDE_SOLO_EN,
+  SENTRY_PRELUDE_WITH_WIFE,
+  SENTRY_PRELUDE_WITH_WIFE_EN,
+  ENDING_FOUR_HAIRPIN,
+  ENDING_FOUR_HAIRPIN_EN
+} from './EndingScreen';
 import { BRANCH_NODES } from './BranchGraph';
 import { ConfirmDialog } from './ConfirmDialog';
 import { SettingsPanel } from './SettingsPanel';
@@ -19,9 +29,9 @@ import { useNotebookStore } from '@/state/Notebook';
 import { useMetaStore } from '@/state/Meta';
 import { useAchievementStore } from '@/state/Achievements';
 import { cueForGame, playBgmCue, stopBgm } from '@/llm/BgmClient';
-import { LOCATIONS } from '@/world/locations';
-import { STRINGS } from '@/i18n/strings';
-import { ITEMS, type ItemId } from '@/world/items';
+import { LOCATIONS, locationTitle, locationZone } from '@/world/locations';
+import { STRINGS, type Locale } from '@/i18n/strings';
+import { itemDesc, itemName, type ItemId } from '@/world/items';
 
 import { bridge } from '@/lib/bridge';
 
@@ -29,6 +39,7 @@ export const App: React.FC = () => {
   const [authorOpen, setAuthorOpen] = useState(false);
   const [authorMode, setAuthorMode] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [languageGateOpen, setLanguageGateOpen] = useState(true);
   const [inspectedItem, setInspectedItem] = useState<ItemId | null>(null);
   const markEnding = useMetaStore(s => s.markEnding);
   const markNodesVisited = useMetaStore(s => s.markNodesVisited);
@@ -92,17 +103,22 @@ export const App: React.FC = () => {
 
   // 用 store getState 读最新 flags，避免渲染时 wifeInParty / smuggler_remembered 闭包陈旧
   const smugglerRemembered = useGameStore(s => !!s.flags.smuggler_remembered);
+  const locale = useSettingsStore(s => s.locale);
+  const setLocale = useSettingsStore(s => s.setLocale);
 
   // 渲染时按 flag 选具体的结局文本：
   //   1. 哨兵强制结局 1/2 → 前置哨兵 cutscene
   //   2. 结局 4 + smuggler_remembered（交发簪触发）→ 用发簪变体
   const finalEndingData = activeEnding ? (() => {
-    let base = ENDINGS[activeEnding];
+    const endingTable = locale === 'en' ? ENDINGS_EN : ENDINGS;
+    let base = endingTable[activeEnding];
     if (activeEnding === 'four' && smugglerRemembered) {
-      base = ENDING_FOUR_HAIRPIN;
+      base = locale === 'en' ? ENDING_FOUR_HAIRPIN_EN : ENDING_FOUR_HAIRPIN;
     }
     if (forcedBySentry && (activeEnding === 'one' || activeEnding === 'two')) {
-      const prelude = wifeInParty ? SENTRY_PRELUDE_WITH_WIFE : SENTRY_PRELUDE_SOLO;
+      const prelude = locale === 'en'
+        ? (wifeInParty ? SENTRY_PRELUDE_WITH_WIFE_EN : SENTRY_PRELUDE_SOLO_EN)
+        : (wifeInParty ? SENTRY_PRELUDE_WITH_WIFE : SENTRY_PRELUDE_SOLO);
       return { ...base, paragraphs: [...prelude, ...base.paragraphs] };
     }
     return base;
@@ -113,9 +129,9 @@ export const App: React.FC = () => {
   const notebookOpen = useNotebookStore(s => s.isOpen);
   const openNotebook = useNotebookStore(s => s.open);
   const closeNotebook = useNotebookStore(s => s.close);
-  const locale = useSettingsStore(s => s.locale);
   const bgmEnabled = useSettingsStore(s => s.bgmEnabled);
   const bgmEndpoint = useSettingsStore(s => s.bgmEndpoint);
+  const musicPlugin = useSettingsStore(s => s.musicPlugin);
   const S = STRINGS[locale];
 
   useEffect(() => {
@@ -148,13 +164,13 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!prologueShown || !bgmEnabled) {
+    if (languageGateOpen || !bgmEnabled) {
       stopBgm();
       return;
     }
     const cue = cueForGame(cur, wifeInParty, activeEnding);
     void playBgmCue(cue);
-  }, [prologueShown, bgmEnabled, bgmEndpoint, cur, wifeInParty, activeEnding]);
+  }, [languageGateOpen, bgmEnabled, bgmEndpoint, musicPlugin, cur, wifeInParty, activeEnding]);
 
   // 重新开始（软重启）：进度清空，但 NPC 跨周目记忆（echo）和终身达成结局（meta）保留。
   // 不再 clearEchoes —— 玩家说过的话（刻字/八卦）留着，NPC 下一世会有"似曾相识"。
@@ -189,11 +205,11 @@ export const App: React.FC = () => {
         <h1 className="sidebar-title">{S.appTitle}</h1>
         <p className="sidebar-subtitle">{S.appSubtitle}</p>
 
-        <div style={{ marginTop: 16, marginBottom: 8, fontSize: 12, opacity: 0.5, letterSpacing: 2 }}>当前位置</div>
-        <div style={{ fontSize: 15, color: '#d8d4c8', marginBottom: 4 }}>{LOCATIONS[cur].title}</div>
-        <div style={{ fontSize: 12, opacity: 0.55, marginBottom: 16 }}>{LOCATIONS[cur].zone}</div>
+        <div style={{ marginTop: 16, marginBottom: 8, fontSize: 12, opacity: 0.5, letterSpacing: 2 }}>{S.currentLocation}</div>
+        <div style={{ fontSize: 15, color: '#d8d4c8', marginBottom: 4 }}>{locationTitle(cur, locale)}</div>
+        <div style={{ fontSize: 12, opacity: 0.55, marginBottom: 16 }}>{locationZone(cur, locale)}</div>
 
-        <div style={{ fontSize: 12, opacity: 0.5, letterSpacing: 2, marginBottom: 6 }}>足迹</div>
+        <div style={{ fontSize: 12, opacity: 0.5, letterSpacing: 2, marginBottom: 6 }}>{S.footprints}</div>
         {(Object.keys(LOCATIONS) as Array<keyof typeof LOCATIONS>).map(id => (
           <div key={id} style={{
             fontSize: 12,
@@ -201,30 +217,30 @@ export const App: React.FC = () => {
             color: id === cur ? '#d8b466' : '#d8d4c8',
             padding: '2px 0'
           }}>
-            {visited[id] ? (id === cur ? '◆ ' : '· ') : '○ '}{LOCATIONS[id].title}
+            {visited[id] ? (id === cur ? '◆ ' : '· ') : '○ '}{locationTitle(id, locale)}
           </div>
         ))}
 
         {wifeInParty && (
           <>
-            <div style={{ fontSize: 12, opacity: 0.5, letterSpacing: 2, marginTop: 18, marginBottom: 6 }}>同行</div>
-            <div style={{ fontSize: 13, color: '#b04a3c', padding: '4px 4px 0', letterSpacing: '0.1em' }}>· 林晚棠</div>
+            <div style={{ fontSize: 12, opacity: 0.5, letterSpacing: 2, marginTop: 18, marginBottom: 6 }}>{S.companion}</div>
+            <div style={{ fontSize: 13, color: '#b04a3c', padding: '4px 4px 0', letterSpacing: '0.1em' }}>{S.wifeName}</div>
           </>
         )}
 
         {inventory.length > 0 && (
           <>
-            <div style={{ fontSize: 12, opacity: 0.5, letterSpacing: 2, marginTop: 18, marginBottom: 6 }}>随身物</div>
+            <div style={{ fontSize: 12, opacity: 0.5, letterSpacing: 2, marginTop: 18, marginBottom: 6 }}>{S.inventory}</div>
 
             {inventory.includes('notebook') && (
               <button
                 onClick={openNotebook}
                 style={notebookBtn}
-                title="听到要紧的话会自动记下。点击查看。"
+                title={S.notebookTitle}
               >
-                <span>📓 笔记本</span>
+                <span>{S.notebook}</span>
                 {notebookEntries.length > 0 && (
-                  <span style={notebookBadge}>{notebookEntries.length} 条线索</span>
+                  <span style={notebookBadge}>{S.clueCount(notebookEntries.length)}</span>
                 )}
               </button>
             )}
@@ -234,9 +250,9 @@ export const App: React.FC = () => {
                 key={id}
                 style={itemRowClickable}
                 onClick={() => setInspectedItem(id)}
-                title="点击查看"
+                title={S.inspectItemTitle}
               >
-                · {ITEMS[id].name}
+                · {itemName(id, locale)}
               </div>
             ))}
           </>
@@ -244,7 +260,7 @@ export const App: React.FC = () => {
 
         <hr className="divider" />
         <button onClick={newRun} className="action-btn">{S.newRun}</button>
-        <button onClick={() => setSettingsOpen(true)} className="action-btn secondary">⚙ 设置</button>
+        <button onClick={() => setSettingsOpen(true)} className="action-btn secondary">{S.settingsButton}</button>
         {authorMode && (
           <button onClick={() => setAuthorOpen(o => !o)} className="action-btn secondary">
             {S.authorPanel}
@@ -257,8 +273,21 @@ export const App: React.FC = () => {
         {authorOpen && authorMode && <AuthorPanel onClose={() => setAuthorOpen(false)} />}
       </main>
 
-      {!prologueShown && (
-        <Prologue onContinue={() => { markPrologueShown(); startClock(); }} />
+      {!languageGateOpen && !prologueShown && (
+        <Prologue locale={locale} onContinue={() => { markPrologueShown(); startClock(); }} />
+      )}
+      {languageGateOpen && (
+        <LanguageGate
+          currentLocale={locale}
+          onChoose={(nextLocale) => {
+            setLocale(nextLocale);
+            setLanguageGateOpen(false);
+            if (bgmEnabled) {
+              const cue = cueForGame(cur, wifeInParty, activeEnding);
+              void playBgmCue(cue);
+            }
+          }}
+        />
       )}
       {notebookOpen && <NotebookPanel onClose={closeNotebook} />}
       {inspectedItem && (
@@ -269,17 +298,121 @@ export const App: React.FC = () => {
       <ToastHost />
       <ConfirmDialog />
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} onResetGame={hardReset} />}
-      {finalEndingData && <EndingScreen data={finalEndingData} onRestart={newRun} />}
+      {finalEndingData && <EndingScreen data={finalEndingData} locale={locale} onRestart={newRun} />}
     </div>
   );
 };
 
-const TaskBadge: React.FC = () => (
-  <div style={taskBadgeWrap}>
-    <span style={taskBadgeTag}>任 务</span>
-    <span style={taskBadgeText}>离开黄泉路</span>
-  </div>
-);
+const LanguageGate: React.FC<{ currentLocale: Locale; onChoose: (locale: Locale) => void }> = ({ currentLocale, onChoose }) => {
+  return (
+    <div style={languageGateBackdrop}>
+      <div style={languageGatePanel}>
+        <div style={languageGateEyebrow}>HUANGQUAN · YIN DU</div>
+        <h2 style={languageGateTitle}>选择你的语言</h2>
+        <p style={languageGateSubtitle}>Choose your language before entering the game.</p>
+        <div style={languageGateChoices}>
+          <button
+            type="button"
+            onClick={() => onChoose('zh')}
+            style={{
+              ...languageGateBtn,
+              ...(currentLocale === 'zh' ? languageGateBtnActive : undefined)
+            }}
+          >
+            中文
+          </button>
+          <button
+            type="button"
+            onClick={() => onChoose('en')}
+            style={{
+              ...languageGateBtn,
+              ...(currentLocale === 'en' ? languageGateBtnActive : undefined)
+            }}
+          >
+            English
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const TaskBadge: React.FC = () => {
+  const locale = useSettingsStore(s => s.locale);
+  const S = STRINGS[locale];
+  return (
+    <div style={taskBadgeWrap}>
+      <span style={taskBadgeTag}>{S.task}</span>
+      <span style={taskBadgeText}>{S.leaveHuangquan}</span>
+    </div>
+  );
+};
+
+const languageGateBackdrop: React.CSSProperties = {
+  position: 'fixed',
+  inset: 0,
+  zIndex: 10000,
+  background: 'rgba(6,6,7,0.96)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: '24px',
+  color: '#d8d4c8'
+};
+
+const languageGatePanel: React.CSSProperties = {
+  width: 'min(520px, 100%)',
+  border: '1px solid rgba(181,160,122,0.38)',
+  background: 'rgba(15,15,17,0.94)',
+  padding: '34px 36px 38px',
+  textAlign: 'center',
+  boxShadow: '0 18px 80px rgba(0,0,0,0.45)'
+};
+
+const languageGateEyebrow: React.CSSProperties = {
+  fontSize: 11,
+  letterSpacing: '0.32em',
+  color: '#b5a07a',
+  opacity: 0.75,
+  marginBottom: 16
+};
+
+const languageGateTitle: React.CSSProperties = {
+  margin: '0 0 8px',
+  fontSize: 24,
+  fontWeight: 400,
+  letterSpacing: '0.18em'
+};
+
+const languageGateSubtitle: React.CSSProperties = {
+  margin: '0 0 28px',
+  fontSize: 13,
+  color: '#8f8a7d',
+  letterSpacing: '0.04em'
+};
+
+const languageGateChoices: React.CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: '1fr 1fr',
+  gap: 12
+};
+
+const languageGateBtn: React.CSSProperties = {
+  background: 'transparent',
+  color: '#d8d4c8',
+  border: '1px solid rgba(138,133,120,0.42)',
+  padding: '13px 18px',
+  cursor: 'pointer',
+  fontFamily: 'inherit',
+  fontSize: 15,
+  letterSpacing: '0.08em'
+};
+
+const languageGateBtnActive: React.CSSProperties = {
+  color: '#d8b466',
+  borderColor: 'rgba(216,180,102,0.68)',
+  background: 'rgba(181,160,122,0.08)'
+};
 
 const taskBadgeWrap: React.CSSProperties = {
   position: 'fixed',
@@ -313,12 +446,12 @@ const taskBadgeText: React.CSSProperties = {
 };
 
 const ItemDetail: React.FC<{ itemId: ItemId; onClose: () => void }> = ({ itemId, onClose }) => {
-  const item = ITEMS[itemId];
+  const locale = useSettingsStore(s => s.locale);
   return (
     <div style={itemBackdrop} onClick={onClose}>
       <div style={itemCard} onClick={e => e.stopPropagation()}>
-        <h3 style={itemCardTitle}>{item.name}</h3>
-        <p style={itemCardDesc}>{item.desc}</p>
+        <h3 style={itemCardTitle}>{itemName(itemId, locale)}</h3>
+        <p style={itemCardDesc}>{itemDesc(itemId, locale)}</p>
         <button onClick={onClose} style={itemCardClose}>合 上</button>
       </div>
     </div>

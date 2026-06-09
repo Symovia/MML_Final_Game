@@ -3,7 +3,13 @@ import { invalidatePersonaCache } from '@/llm/DialogueEngine';
 import { invalidateWorldCache } from '@/llm/SystemPromptBuilder';
 import { useEchoStore } from '@/state/WorldEcho';
 import { usePersonaStore, INITIAL_PERSONAS } from '@/state/PersonaState';
-import { useSettingsStore } from '@/state/Settings';
+import {
+  useSettingsStore,
+  type MusicPluginId,
+  type MusicPluginSettings,
+  type VoicePluginId,
+  type VoicePluginSettings
+} from '@/state/Settings';
 import { STRINGS } from '@/i18n/strings';
 
 import { bridge } from '@/lib/bridge';
@@ -60,6 +66,21 @@ export const AuthorPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const setProvider = useSettingsStore(s => s.setProvider);
   const apiKeys = useSettingsStore(s => s.apiKeys);
   const setApiKey = useSettingsStore(s => s.setApiKey);
+  const ttsEnabled = useSettingsStore(s => s.ttsEnabled);
+  const setTtsEnabled = useSettingsStore(s => s.setTtsEnabled);
+  const voicePlugin = useSettingsStore(s => s.voicePlugin);
+  const setVoicePlugin = useSettingsStore(s => s.setVoicePlugin);
+  const setVoiceEndpoint = useSettingsStore(s => s.setVoiceEndpoint);
+  const setVoiceSpeed = useSettingsStore(s => s.setVoiceSpeed);
+  const setVoiceSeed = useSettingsStore(s => s.setVoiceSeed);
+  const bgmEnabled = useSettingsStore(s => s.bgmEnabled);
+  const setBgmEnabled = useSettingsStore(s => s.setBgmEnabled);
+  const musicPlugin = useSettingsStore(s => s.musicPlugin);
+  const setMusicPlugin = useSettingsStore(s => s.setMusicPlugin);
+  const setMusicEndpoint = useSettingsStore(s => s.setMusicEndpoint);
+  const setMusicPreferKontakt = useSettingsStore(s => s.setMusicPreferKontakt);
+  const setMusicPhraseBars = useSettingsStore(s => s.setMusicPhraseBars);
+  const setMusicTransitionBars = useSettingsStore(s => s.setMusicTransitionBars);
   const [showKey, setShowKey] = useState(false);
   const S = STRINGS[locale];
   const [models, setModels] = useState<Array<{ name: string; size?: number }>>([]);
@@ -394,6 +415,25 @@ export const AuthorPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           {modelErr && <div style={{ ...hint, color: '#c88' }}>Ollama 连接失败：{modelErr}</div>}
           <div style={hint}>当前：{selectedModel}</div>
           <hr style={{ borderColor: '#222' }} />
+          <h4 style={{ marginTop: 0 }}>音频模型插件</h4>
+          <AudioPluginControls
+            ttsEnabled={ttsEnabled}
+            setTtsEnabled={setTtsEnabled}
+            voicePlugin={voicePlugin}
+            setVoicePlugin={setVoicePlugin}
+            setVoiceEndpoint={setVoiceEndpoint}
+            setVoiceSpeed={setVoiceSpeed}
+            setVoiceSeed={setVoiceSeed}
+            bgmEnabled={bgmEnabled}
+            setBgmEnabled={setBgmEnabled}
+            musicPlugin={musicPlugin}
+            setMusicPlugin={setMusicPlugin}
+            setMusicEndpoint={setMusicEndpoint}
+            setMusicPreferKontakt={setMusicPreferKontakt}
+            setMusicPhraseBars={setMusicPhraseBars}
+            setMusicTransitionBars={setMusicTransitionBars}
+          />
+          <hr style={{ borderColor: '#222' }} />
           <h4 style={{ marginTop: 0 }}>Echo (run #{echo.run_count})</h4>
           <details open>
             <summary>carvings ({echo.tree_carvings.length})</summary>
@@ -449,6 +489,123 @@ export const AuthorPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           </>}
         </div>
       </div>
+    </div>
+  );
+};
+
+const voicePlugins: Array<{ id: VoicePluginId; label: string }> = [
+  { id: 'cosyvoice3-auto', label: 'CosyVoice3 自动' },
+  { id: 'cosyvoice3-game-api', label: 'CosyVoice3 游戏 API' },
+  { id: 'cosyvoice3-gradio', label: 'CosyVoice3 Gradio' },
+  { id: 'custom-tts-http', label: '通用 TTS HTTP' }
+];
+
+const musicPlugins: Array<{ id: MusicPluginId; label: string }> = [
+  { id: 'adaptive-bgm-auto', label: 'Adaptive BGM 自动' },
+  { id: 'kontakt-director', label: 'Kontakt Director' },
+  { id: 'adaptive-bgm-midi', label: 'Adaptive BGM MIDI' },
+  { id: 'browser-synth', label: '浏览器合成兜底' }
+];
+
+const AudioPluginControls: React.FC<{
+  ttsEnabled: boolean;
+  setTtsEnabled: (enabled: boolean) => void;
+  voicePlugin: VoicePluginSettings;
+  setVoicePlugin: (id: VoicePluginId) => void;
+  setVoiceEndpoint: (endpoint: string) => void;
+  setVoiceSpeed: (speed: number) => void;
+  setVoiceSeed: (seed: number) => void;
+  bgmEnabled: boolean;
+  setBgmEnabled: (enabled: boolean) => void;
+  musicPlugin: MusicPluginSettings;
+  setMusicPlugin: (id: MusicPluginId) => void;
+  setMusicEndpoint: (endpoint: string) => void;
+  setMusicPreferKontakt: (preferKontakt: boolean) => void;
+  setMusicPhraseBars: (phraseBars: number) => void;
+  setMusicTransitionBars: (transitionBars: number) => void;
+}> = ({
+  ttsEnabled,
+  setTtsEnabled,
+  voicePlugin,
+  setVoicePlugin,
+  setVoiceEndpoint,
+  setVoiceSpeed,
+  setVoiceSeed,
+  bgmEnabled,
+  setBgmEnabled,
+  musicPlugin,
+  setMusicPlugin,
+  setMusicEndpoint,
+  setMusicPreferKontakt,
+  setMusicPhraseBars,
+  setMusicTransitionBars
+}) => {
+  return (
+    <div>
+      <label style={switchRow}>
+        <input type="checkbox" checked={ttsEnabled} onChange={e => setTtsEnabled(e.target.checked)} />
+        <span>角色语音</span>
+      </label>
+      <select value={voicePlugin.id} onChange={e => setVoicePlugin(e.target.value as VoicePluginId)} style={sideSelect}>
+        {voicePlugins.map(plugin => <option key={plugin.id} value={plugin.id}>{plugin.label}</option>)}
+      </select>
+      <input
+        value={voicePlugin.endpoint}
+        onChange={e => setVoiceEndpoint(e.target.value)}
+        placeholder="http://127.0.0.1:7861"
+        style={sideInput}
+      />
+      <div style={twoCols}>
+        <label style={miniField}>
+          <span style={miniLabel}>语速</span>
+          <input type="number" min={0.5} max={1.6} step={0.05} value={voicePlugin.speed}
+            onChange={e => setVoiceSpeed(Number(e.target.value))} style={sideInput} />
+        </label>
+        <label style={miniField}>
+          <span style={miniLabel}>Seed</span>
+          <input type="number" value={voicePlugin.seed}
+            onChange={e => setVoiceSeed(Number(e.target.value))} style={sideInput} />
+        </label>
+      </div>
+
+      <hr style={{ borderColor: '#222', margin: '12px 0' }} />
+
+      <label style={switchRow}>
+        <input type="checkbox" checked={bgmEnabled} onChange={e => setBgmEnabled(e.target.checked)} />
+        <span>背景音乐</span>
+      </label>
+      <select value={musicPlugin.id} onChange={e => setMusicPlugin(e.target.value as MusicPluginId)} style={sideSelect}>
+        {musicPlugins.map(plugin => <option key={plugin.id} value={plugin.id}>{plugin.label}</option>)}
+      </select>
+      {musicPlugin.id !== 'browser-synth' && (
+        <input
+          value={musicPlugin.endpoint}
+          onChange={e => setMusicEndpoint(e.target.value)}
+          placeholder="http://127.0.0.1:8765"
+          style={sideInput}
+        />
+      )}
+      <label style={{ ...switchRow, fontSize: 11, opacity: 0.85 }}>
+        <input
+          type="checkbox"
+          checked={musicPlugin.preferKontakt}
+          onChange={e => setMusicPreferKontakt(e.target.checked)}
+        />
+        <span>自动模式优先 Kontakt</span>
+      </label>
+      <div style={twoCols}>
+        <label style={miniField}>
+          <span style={miniLabel}>乐句</span>
+          <input type="number" min={1} max={16} step={1} value={musicPlugin.phraseBars}
+            onChange={e => setMusicPhraseBars(Number(e.target.value))} style={sideInput} />
+        </label>
+        <label style={miniField}>
+          <span style={miniLabel}>过渡</span>
+          <input type="number" min={0} max={8} step={1} value={musicPlugin.transitionBars}
+            onChange={e => setMusicTransitionBars(Number(e.target.value))} style={sideInput} />
+        </label>
+      </div>
+      <div style={hint}>这里是开发期模块接口；玩家设置面板只保留开关和地址。</div>
     </div>
   );
 };
@@ -587,3 +744,38 @@ const btn: React.CSSProperties = {
   border: '1px solid #3a2f22', cursor: 'pointer', fontFamily: 'inherit', margin: '2px 0'
 };
 const hint: React.CSSProperties = { fontSize: 12, opacity: 0.75, margin: '4px 0' };
+const switchRow: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 6,
+  margin: '4px 0 6px',
+  fontSize: 12
+};
+const sideInput: React.CSSProperties = {
+  width: '100%',
+  boxSizing: 'border-box',
+  background: '#111',
+  color: '#d8d4c8',
+  border: '1px solid #333',
+  padding: '3px 5px',
+  fontFamily: 'Consolas, monospace',
+  fontSize: 11,
+  marginBottom: 6
+};
+const sideSelect: React.CSSProperties = {
+  ...sideInput,
+  cursor: 'pointer'
+};
+const twoCols: React.CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: '1fr 1fr',
+  gap: 6
+};
+const miniField: React.CSSProperties = {
+  display: 'grid',
+  gap: 2
+};
+const miniLabel: React.CSSProperties = {
+  fontSize: 10,
+  opacity: 0.65
+};

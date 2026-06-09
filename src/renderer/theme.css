@@ -335,6 +335,18 @@ body::after {
   opacity: 0.7;
 }
 
+.line-npc .npc-action-text {
+  display: block;
+  margin: 2px 0 2px;
+  color: #8f8a7d;
+  font-size: 12px;
+  line-height: 1.65;
+  font-style: italic;
+  letter-spacing: 0;
+  opacity: 0.78;
+  white-space: pre-wrap;
+}
+
 .line-npc.streaming::after {
   content: '·';
   color: var(--amber-glow);

@@ -20,9 +20,11 @@ export const BLACKLIST_ZH: RegExp[] = [
 ];
 
 export const BLACKLIST_EN: RegExp[] = [
+  /[\u4e00-\u9fff]{2,}/,
   /\blast (time|turn|round|run|playthrough)\b/i,
   /\byou (said|asked|told me) (that )?before\b/i,
-  /\bagain(?:\s+this time)?\b/i,
+  /\b(you|we)\s+(came|come|met|meet|are here|were here)\s+again\b/i,
+  /\bthis\s+(is|was|happened|happens)\s+again\b/i,
   /\brestart|replay|reset the (game|run)\b/i,
   /\bAI\b/,
   /\bartificial intelligence\b/i,
@@ -50,9 +52,12 @@ export const FALLBACK_LINES: Record<Locale, Record<string, string[]>> = {
     _default:   ['……']
   },
   en: {
+    laozhang:   ['Roads here do not answer fast. You have to stand still long enough to hear them.', 'I know that look. A man from work, or close enough.', 'Ask slowly. Old bones remember slowly too.'],
+    maihuapo:   ['Take your time. The dead are never as late as they think.', 'A flower can mark a name, or hide one.', 'Some people hide because being found hurts.'],
     linwantang: ['...what are you saying?', 'I am only a little cold.', 'The wind scattered the words. I could not catch them.'],
     wuchang:    ['...', 'The road keeps walking.'],
     smuggler:   ['A fair trade, no cheating — though how many times have I said that today? I cannot tell.', 'I... let me think.', 'Something I remembered is a little less now.'],
+    xiaoyuan:   ['I lost count again. No... wait, that is not what I meant to say.', 'The mark breaks in the same place every time.', 'I remember the library window, then I remember the wheel turning. After that, nothing holds still.'],
     _default:   ['...']
   }
 };

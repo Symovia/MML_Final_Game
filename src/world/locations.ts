@@ -125,3 +125,114 @@ export const LOCATIONS: Record<LocationId, LocationDef> = {
 };
 
 export const STARTING_LOCATION: LocationId = 'main_road';
+
+const LOCATION_EN: Record<LocationId, { title: string; zone: string }> = {
+  main_road: { title: 'Huangquan Road · Main Path', zone: 'Main Path' },
+  smuggler_path: { title: 'Side Path · Polished Stones', zone: 'Side Path A' },
+  water_tank_path: { title: 'Side Path · Pale Clearing', zone: 'Side Path B' },
+  wilderness: { title: 'Side Path · Deep Wasteland', zone: 'Side Path C' },
+  ancient_tree: { title: 'Ancient Locust Tree', zone: 'Hidden Place' }
+};
+
+const EXIT_LABEL_EN: Partial<Record<`${LocationId}:${LocationId}`, string>> = {
+  'main_road:smuggler_path': 'Side Path · Polished Stones',
+  'main_road:water_tank_path': 'Side Path · Pale Clearing',
+  'main_road:wilderness': 'Side Path · Deep Wasteland',
+  'main_road:ancient_tree': 'Ancient Locust Tree',
+  'smuggler_path:main_road': 'Huangquan Main Path',
+  'water_tank_path:main_road': 'Huangquan Main Path',
+  'wilderness:main_road': 'Huangquan Main Path',
+  'ancient_tree:main_road': 'Huangquan Main Path'
+};
+
+const LOCATION_TEXT_EN: Record<LocationId, { ambient: string; observe: string[] }> = {
+  main_road: {
+    ambient:
+`You stand on a grey dirt road with no visible end. Fog crawls along the ground and swallows everything below your ankles; you cannot see your shoes. Crooked dead trees stand here and there on both sides, their bark cracked like old newspaper.
+The road is dry yellow earth mixed with blue-black gravel. Each step lands without a sound, as if this place has eaten sound itself.
+Ghosts pass you in twos and threes, heads lowered, moving very slowly toward the same depth ahead. No one looks at you. No one steps aside.
+Not too near and not too far, an old man seems to be following you. Farther away, an old woman sits on a bluestone, and someone on the steps is drawing something.`,
+    observe: [
+      'Under the third dead tree by the road, an old man crouches in a faded blue work jacket. He glances at you once, then pulls his gaze back, as if afraid of recognizing the wrong person.',
+      'An old woman sits on a bluestone with a neat row of ash-white paper flowers set before her. When she notices you looking, she lifts her hand slightly.',
+      'Farther away, someone crouches on the steps, drawing the character "正" stroke by stroke with a twig. After a few strokes, she forgets the count and starts again.',
+      'You hear two ghosts walking with lowered heads whispering: "Deeper in, there is a very large locust tree... no one dares go near it." Their voices are faint, but you hear them clearly.',
+      'In the fog, a red thread, a cloth shoe, and a folded letter surface for a moment, then are taken back.'
+    ]
+  },
+  smuggler_path: {
+    ambient:
+`A narrow path cuts away from the main road, barely wide enough for one person. Two clumps of dead grass hide its mouth; without care, you would miss it.
+After a dozen steps, the air turns sharply cold. The fog is thinner here, a half-congealed grey-white, like old cotton soaked in water.
+At the end of the path lies a polished bluestone. Beside it sits a person so thin he seems to be only bones. His shadow stretches long, too long to look like his own.
+On the ground beside him is a rough clay bowl, holding half a bowl of water so dark it is nearly black.`,
+    observe: [
+      'The water in the bowl seems to swallow light. Its surface does not ripple, not even when he breathes.',
+      'He measures you with his eyes. For an instant they brighten, then darken again, as if he is estimating a price.',
+      'Several shallow nail marks score the stone, as if someone once sat here waiting for a very long time.',
+      'A button is sewn onto his cuff, crooked and twisted. The stitchwork clearly does not belong to his own hand.'
+    ]
+  },
+  water_tank_path: {
+    ambient:
+`Another side path, unmarked, opens suddenly into a pale grey clearing.
+At the center stands a blue-grey stone jar, half a person high. Cracks cover its body, and moss climbs up from the base. Several dried water trails run from the jar into the deeper grass, as if someone was once dragged away.
+There is not a single ghost here. Even the scattered footsteps from the main road cannot be heard; the quiet feels wrong.
+On the sunward side of the jar, a line of words has been carved shallowly into the stone, but clearly enough to read.`,
+    observe: [
+      'The jar is carved with a question: "If you were to be drowned here, what do you think you would see?" The strokes are crude, as if scratched out with broken porcelain.',
+      'Inside the jar is black water that almost does not reflect light. When you lower your head, the surface seems to shiver once, then stills again.',
+      'At the end of the water trail in the grass lies a half-buried torn cloth shoe. It is a man’s shoe, worn nearly through at the sole.',
+      'Standing closer, you catch a very faint metallic smell, like blood from long ago.',
+      'Wind passes around the clearing, but not through it. Once the fog reaches the rim of the jar, it goes no farther.'
+    ]
+  },
+  wilderness: {
+    ambient:
+`You turn away from the deepest part of the main road, and the road vanishes.
+Underfoot are cold hard stones and exposed grey earth. There are no trees, no grass. The sky hangs low, the color of ash on the verge of going out.
+The wind has stopped. Everything is still. You can hear your own breathing, very faintly.
+Far away, so far you are not sure it is real, a grey-robed figure stands in silence, like a forgotten banner left in the fog.`,
+    observe: [
+      'The hem of the robe moves now and then, as if there is wind, but no wind touches you.',
+      'The figure has not looked at you once. You cannot tell whether it knows you are here.',
+      'The longer you stand here, the more you feel it is waiting for something, but not for you.',
+      'Several faint footprints circle it again and again, as if someone once tried repeatedly to approach, then retreated.',
+      'Suddenly you cannot remember how you arrived here.'
+    ]
+  },
+  ancient_tree: {
+    ambient:
+`A huge ancient locust tree stands at the end of the abandoned path. Its trunk is so thick that three people could not encircle it. The bark is cracked like the back of an old hand.
+Its roots twist out of the ground and buckle into a shallow hollow large enough to hide a person. The opening faces the shaded side, half-covered by a few low dead grasses.
+There is an extremely faint amber light in the air. You cannot see where it comes from, but you can feel it slowly breathing.
+Everything around is quiet. Even the bowed ghosts on the main road do not come here.`,
+    observe: [
+      'There is a pressed-down mark in the hollow between the roots, long used, its shape almost set into the ground.',
+      'About a foot above the ground on the trunk is a tiny fingernail scratch, like the first stroke of the character "沈", never finished.',
+      'A few scraps of ash-white paper flower petals lie in the grass, damp at the edges, as if blown here from the main road.',
+      'The longer you stand here, the more you feel someone behind you holding their breath, afraid to breathe too hard and be heard.',
+      'A very faint, broken laugh leaks from between the roots, or perhaps it is crying.'
+    ]
+  }
+};
+
+export function locationTitle(id: LocationId, locale: 'zh' | 'en', fallback: string = LOCATIONS[id].title): string {
+  return locale === 'en' ? LOCATION_EN[id].title : fallback;
+}
+
+export function locationZone(id: LocationId, locale: 'zh' | 'en', fallback: string = LOCATIONS[id].zone): string {
+  return locale === 'en' ? LOCATION_EN[id].zone : fallback;
+}
+
+export function exitLabel(from: LocationId, to: LocationId, locale: 'zh' | 'en', fallback: string): string {
+  return locale === 'en' ? (EXIT_LABEL_EN[`${from}:${to}`] ?? fallback) : fallback;
+}
+
+export function locationAmbient(id: LocationId, locale: 'zh' | 'en', fallback: string = LOCATIONS[id].ambient): string {
+  return locale === 'en' ? LOCATION_TEXT_EN[id].ambient : fallback;
+}
+
+export function locationObserve(id: LocationId, locale: 'zh' | 'en', fallback: string[] = LOCATIONS[id].observe): string[] {
+  return locale === 'en' ? LOCATION_TEXT_EN[id].observe : fallback;
+}

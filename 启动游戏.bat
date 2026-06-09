@@ -125,16 +125,38 @@ if exist "%BGM_ROOT%\bgm_midi\web_server.py" (
 echo.
 echo ========================================
 echo   Game URL: http://127.0.0.1:5173/
-echo   The browser will open in 6 seconds.
+echo   The browser will open when the game server is ready.
 echo   DO NOT CLOSE THIS WINDOW while playing.
 echo ========================================
 echo.
 
-REM Schedule browser open in background (vite needs ~3-5s to be ready)
-start "Open Browser" /min cmd /c "ping -n 7 127.0.0.1 >nul & start http://127.0.0.1:5173/"
+REM If another launcher/dev server is already serving the game, do not start Vite again.
+REM This avoids the "Port 5173 is already in use" crash and opens the existing page.
+powershell -NoProfile -Command "$url='http://127.0.0.1:5173/'; try { $r=Invoke-WebRequest -UseBasicParsing -Uri $url -TimeoutSec 2; if ($r.StatusCode -ge 200 -and $r.StatusCode -lt 500) { exit 0 } } catch { }; exit 1" >nul 2>nul
+if not errorlevel 1 (
+    echo [OK] Game server is already running at http://127.0.0.1:5173/
+    start http://127.0.0.1:5173/
+    echo.
+    echo You can keep playing in the browser. This launcher did not start a second server.
+    pause
+    exit /b 0
+)
+
+REM If the port is occupied but the page is not reachable, starting Vite would fail.
+powershell -NoProfile -Command "if (Get-NetTCPConnection -LocalPort 5173 -State Listen -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }" >nul 2>nul
+if not errorlevel 1 (
+    echo [ERROR] Port 5173 is occupied, but http://127.0.0.1:5173/ is not reachable.
+    powershell -NoProfile -Command "$c=Get-NetTCPConnection -LocalPort 5173 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { $p=Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue; if ($p) { Write-Host ('        Process: ' + $p.ProcessName + '  PID: ' + $p.Id) } }"
+    echo        Close that process/window and run this launcher again.
+    pause
+    exit /b 1
+)
+
+REM Open the browser only after Vite is actually reachable, not after a fixed delay.
+start "Open Browser" /min powershell -NoProfile -Command "$url='http://127.0.0.1:5173/'; for($i=0; $i -lt 90; $i++){ try { $r=Invoke-WebRequest -UseBasicParsing -Uri $url -TimeoutSec 2; if($r.StatusCode -ge 200 -and $r.StatusCode -lt 500){ Start-Process $url; exit 0 } } catch { }; Start-Sleep -Seconds 1 }; Start-Process $url"
 
 REM Start Vite in foreground - closing this window stops the game
-call npm run dev
+call npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 
 echo.
 echo [STOPPED] Game server has stopped.

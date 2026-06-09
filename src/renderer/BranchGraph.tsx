@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useGameStore, type GameState } from '@/state/Game';
 import { useMetaStore } from '@/state/Meta';
+import { useSettingsStore } from '@/state/Settings';
+import type { Locale } from '@/i18n/strings';
 
 // ============ 数据结构 ============
 
@@ -229,6 +231,160 @@ export const BRANCH_EDGES: BranchEdge[] = [
   { from: 'wuchang_offer', to: 'end_6' }
 ];
 
+type BranchText = {
+  label: string;
+  description: string;
+  trigger?: string;
+  result?: string;
+};
+
+const BRANCH_TEXT_EN: Record<string, BranchText> = {
+  start: {
+    label: 'Push the Door',
+    description: 'Shen Du collapses from a heart attack. His soul follows his body to the rescue-room door. Beyond it waits Huangquan Road.'
+  },
+  main: {
+    label: 'Huangquan Road',
+    description: 'A grey dirt road where fog crawls along the ground and ghosts drift toward the same depth ahead.',
+    trigger: 'Automatically entered after pushing open the rescue-room door.'
+  },
+  go_reincarnate: {
+    label: 'Enter Rebirth',
+    description: 'The permanent gate on the main road. Step through it to go on to the next life.',
+    trigger: 'Choose "Enter Rebirth" on the main road and confirm leaving.'
+  },
+  smuggler_path: {
+    label: 'Polished Stone',
+    description: 'At the end of a side path sits a polished bluestone. The thin smuggler has waited there for three hundred years.',
+    trigger: 'Unlocked after NPCs mention the smuggler, the thin man, or related clues.'
+  },
+  tank_path: {
+    label: 'Pale Clearing',
+    description: 'In the clearing stands a blue-grey stone water tank, carved with words. There is a legend at its bottom.',
+    trigger: 'Unlocked after NPCs mention the water tank, stone tank, boat ticket, or related clues.'
+  },
+  tree_path: {
+    label: 'Ancient Tree',
+    description: 'Deep along the wasteland stands a huge locust tree. Among its roots hides Shen Du\'s wife, Lin Wantang.',
+    trigger: 'Unlocked after NPCs mention the ancient locust tree, the tree roots, or related clues.'
+  },
+  wild_path: {
+    label: 'Deep Wasteland',
+    description: 'At the end of the main road, the path turns and disappears. The grey-robed Wuchang stands with its back to you.',
+    trigger: 'Unlocked after NPCs mention Wuchang, the grey robe, or related clues.'
+  },
+  has_ticket: {
+    label: 'Boat Ticket',
+    description: 'Approach the stone water tank. After seeing the vision, struggle and take the boat ticket from the water.',
+    trigger: 'Water tank scene -> approach the tank -> obtain the boat ticket while struggling.'
+  },
+  has_hairpin: {
+    label: 'Hairpin',
+    description: 'Say "Ruixi" beside the water tank. After the tank trembles, search it again to find the rusted hairpin.',
+    trigger: 'Water tank scene -> say "Ruixi" -> search the water tank.'
+  },
+  wife_known: {
+    label: 'Recognize Wife',
+    description: 'Under the ancient tree, call out "Lin Wantang" or "Wantang", or notice the breathing among the roots after repeated observation.',
+    trigger: 'Ancient tree scene -> observe, call her name, or identify her through private details.'
+  },
+  wife_party: {
+    label: 'Wife Joins',
+    description: 'After recognizing her and speaking enough with her, the option to leave with Lin Wantang appears.',
+    trigger: 'Recognize your wife + complete three dialogue rounds + choose to take Lin Wantang away.'
+  },
+  wuchang_fear: {
+    label: 'Fear Asked',
+    description: 'With your wife beside you, insist three times that you will leave together. Wuchang asks what you fear most.',
+    trigger: 'Wuchang dialogue in the wasteland + wife in party + insist three times.'
+  },
+  wuchang_offer: {
+    label: 'Price Revealed',
+    description: 'Speak the thing you fear most. Wuchang explains Ruixi\'s story and offers the price of becoming Wuchang.',
+    trigger: 'Answer the fear question, then wait until Wuchang finishes speaking of Ruixi.'
+  },
+  end_1: {
+    label: 'Ending I: Alone',
+    description: 'You do not find your wife and step alone through the gate of rebirth.',
+    trigger: 'Wife not in party + choose "Enter Rebirth" on the main road.',
+    result: 'He steps into the next life before her. He does not find her, and he does not take her away.'
+  },
+  end_2: {
+    label: 'Ending II: Contract',
+    description: 'You take your wife toward the gate, but Wuchang pulls her back because of the contract. Shen Du reincarnates alone.',
+    trigger: 'Wife in party + choose "Enter Rebirth" on the main road.',
+    result: 'In the fog, her last words are "I\'m sorry." Shen Du never learns what she signed away for him.'
+  },
+  end_3: {
+    label: 'Ending III: Forget',
+    description: 'Without proof for the smuggler, you drink black water, trade memory, and leave.',
+    trigger: 'No boat ticket + no hairpin handed over + answer yes to the smuggler\'s memory-loss question.',
+    result: 'He wakes in the hospital and remembers nothing of his wife: not her name, not her face, not the half-peeled orange.'
+  },
+  end_4: {
+    label: 'Ending IV: Remember',
+    description: 'With a boat ticket or hairpin, the smuggler spares your memory and lets you return to the living world.',
+    trigger: 'Wife not in party + (boat ticket or hairpin handed over) + prepare to leave.',
+    result: 'He wakes in the hospital remembering everything about her, and knowing she is gone.'
+  },
+  end_5: {
+    label: 'Ending V: Taken',
+    description: 'You leave with your wife through the smuggler. In the fog, Wuchang appears and takes her away; Shen Du is sent back alive.',
+    trigger: 'Wife in party + hairpin handed over -> smuggler "prepare to leave".',
+    result: 'He wakes in the hospital to an empty bed. He does not know she never planned to leave with him from the beginning.'
+  },
+  end_6: {
+    label: 'Ending VI: Wuchang',
+    description: 'Accept becoming the next Wuchang, trading an eternity with fear for your wife\'s return to the living world.',
+    trigger: 'Wife in party + insist before Wuchang three times + answer the fear + accept the price.',
+    result: 'He wakes in the hospital and walks the familiar corridor to her room. She is alive, and falls asleep slowly in his arms.'
+  }
+};
+
+const BRANCH_UI = {
+  zh: {
+    title: '剧 情 分 支 图',
+    walked: '已走过的路径',
+    locked: '未达成的路径',
+    currentEnding: '本次结局',
+    hint: '（点击节点查看详情）',
+    placeholder: '点击图中任意节点查看详情',
+    statusCurrentEnding: '· 本次结局',
+    statusCurrentPath: '· 本次结局路径',
+    statusPastPath: '· 其它已达成结局路径',
+    statusLocked: '· 未达成',
+    trigger: '触发条件',
+    result: '结果'
+  },
+  en: {
+    title: 'Story Branch Map',
+    walked: 'Paths taken',
+    locked: 'Locked paths',
+    currentEnding: 'Current ending',
+    hint: '(Click a node for details)',
+    placeholder: 'Click any node in the map to view details.',
+    statusCurrentEnding: '- Current ending',
+    statusCurrentPath: '- Current ending path',
+    statusPastPath: '- Previously completed ending path',
+    statusLocked: '- Locked',
+    trigger: 'Trigger',
+    result: 'Result'
+  }
+} satisfies Record<Locale, Record<string, string>>;
+
+function branchText(node: BranchNode, locale: Locale): BranchText {
+  if (locale === 'en') {
+    const en = BRANCH_TEXT_EN[node.id];
+    if (en) return en;
+  }
+  return {
+    label: node.label,
+    description: node.description,
+    trigger: node.trigger,
+    result: node.result
+  };
+}
+
 // ============ 组件 ============
 
 const WIDTH = 880;
@@ -242,7 +398,9 @@ export const BranchGraph: React.FC<{ currentEnding?: string }> = ({ currentEndin
   const state = useGameStore(s => s);
   const achievedEndings = useMetaStore(s => s.achievedEndings);
   const visitedNodes = useMetaStore(s => s.visitedNodes);
+  const locale = useSettingsStore(s => s.locale);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const ui = BRANCH_UI[locale];
 
   const isCurrent = (n: BranchNode) => !!(currentEnding && n.endingId === currentEnding);
   // 标记 state 仅用于类型推断保留——节点是否在路径上由静态 inPathOf 判定，不再用本轮 visited
@@ -309,12 +467,12 @@ export const BranchGraph: React.FC<{ currentEnding?: string }> = ({ currentEndin
 
   return (
     <div style={wrap}>
-      <h3 style={titleStyle}>剧 情 分 支 图</h3>
+      <h3 style={titleStyle}>{ui.title}</h3>
       <div style={legend}>
-        <span style={{ color: '#b04a3c' }}>━</span> 已走过的路径&nbsp;&nbsp;
-        <span style={{ color: '#5a5a52' }}>━</span> 未达成的路径&nbsp;&nbsp;
-        <span style={{ color: '#d8b466' }}>★</span> 本次结局&nbsp;&nbsp;
-        <span style={{ opacity: 0.6 }}>（点击节点查看详情）</span>
+        <span style={{ color: '#b04a3c' }}>━</span> {ui.walked}&nbsp;&nbsp;
+        <span style={{ color: '#5a5a52' }}>━</span> {ui.locked}&nbsp;&nbsp;
+        <span style={{ color: '#d8b466' }}>★</span> {ui.currentEnding}&nbsp;&nbsp;
+        <span style={{ opacity: 0.6 }}>{ui.hint}</span>
       </div>
 
       <svg
@@ -354,6 +512,7 @@ export const BranchGraph: React.FC<{ currentEnding?: string }> = ({ currentEndin
 
         {/* 节点 — 按"路径归属"4 档（同色，靠 opacity 区分；current 节点★发光突出）*/}
         {BRANCH_NODES.map(n => {
+          const text = branchText(n, locale);
           const tier = nodeTier(n);
           const current = tier === 'currentEnding';
           const onCurPath = tier === 'currentPath';
@@ -420,7 +579,7 @@ export const BranchGraph: React.FC<{ currentEnding?: string }> = ({ currentEndin
                   fontWeight: isEnding ? 500 : 400
                 }}
               >
-                {maskText(n.label, revealed)}
+                {maskText(text.label, revealed)}
               </text>
               {current && (
                 <text
@@ -441,6 +600,7 @@ export const BranchGraph: React.FC<{ currentEnding?: string }> = ({ currentEndin
         isCurrentEnding={!!(selected && nodeTier(selected) === 'currentEnding')}
         isCurrentVisited={!!(selected && nodeTier(selected) === 'currentPath')}
         isLifetimeOnly={!!(selected && nodeTier(selected) === 'pastPath')}
+        locale={locale}
       />
     </div>
   );
@@ -453,14 +613,17 @@ const NodeDetailCard: React.FC<{
   isCurrentEnding: boolean;
   isCurrentVisited: boolean;
   isLifetimeOnly: boolean;
-}> = ({ node, isCurrentEnding, isCurrentVisited, isLifetimeOnly }) => {
+  locale: Locale;
+}> = ({ node, isCurrentEnding, isCurrentVisited, isLifetimeOnly, locale }) => {
+  const ui = BRANCH_UI[locale];
   if (!node) {
     return (
       <div style={cardPlaceholder}>
-        点击图中任意节点查看详情
+        {ui.placeholder}
       </div>
     );
   }
+  const text = branchText(node, locale);
   const accent = isCurrentEnding ? '#d8b466'
     : isCurrentVisited ? '#b04a3c'
     : isLifetimeOnly ? '#b04a3c'   // 同色，靠 opacity 区分
@@ -471,28 +634,28 @@ const NodeDetailCard: React.FC<{
     if (!text) return '';
     return reveal ? text : '**********';
   };
-  const statusLabel = isCurrentEnding ? '· 本次结局'
-    : isCurrentVisited ? '· 本次结局路径'
-    : isLifetimeOnly ? '· 其它已达成结局路径'
-    : '· 未达成';
+  const statusLabel = isCurrentEnding ? ui.statusCurrentEnding
+    : isCurrentVisited ? ui.statusCurrentPath
+    : isLifetimeOnly ? ui.statusPastPath
+    : ui.statusLocked;
   return (
     <div style={{ ...cardWrap, borderColor: accent + '88' }}>
       <div style={{ ...cardHeader, color: accent }}>
         {isCurrentEnding && <span style={{ marginRight: 8 }}>★</span>}
-        {mask(node.label)}
+        {mask(text.label)}
         <span style={cardStatus}>{statusLabel}</span>
       </div>
-      <p style={cardDesc}>{mask(node.description)}</p>
-      {node.trigger && (
+      <p style={cardDesc}>{mask(text.description)}</p>
+      {text.trigger && (
         <div style={cardField}>
-          <span style={cardFieldLabel}>触发条件</span>
-          <span style={cardFieldText}>{mask(node.trigger)}</span>
+          <span style={cardFieldLabel}>{ui.trigger}</span>
+          <span style={cardFieldText}>{mask(text.trigger)}</span>
         </div>
       )}
-      {node.result && (
+      {text.result && (
         <div style={cardField}>
-          <span style={cardFieldLabel}>结果</span>
-          <span style={cardFieldText}>{mask(node.result)}</span>
+          <span style={cardFieldLabel}>{ui.result}</span>
+          <span style={cardFieldText}>{mask(text.result)}</span>
         </div>
       )}
     </div>

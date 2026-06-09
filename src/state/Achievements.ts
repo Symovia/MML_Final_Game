@@ -15,6 +15,8 @@ export interface Achievement {
   category: AchievementCategory;
   title: string;
   desc: string;
+  titleEn?: string;
+  descEn?: string;
 }
 
 export interface UnlockedAchievement extends Achievement {
@@ -27,19 +29,25 @@ export const ACHIEVEMENT_CATALOG: Record<string, Achievement> = {
     id: 'find_linwantang',
     category: 'hidden',
     title: '找到林晚棠',
-    desc: '在古槐树下与亡妻相认，并带她同行。'
+    desc: '在古槐树下与亡妻相认，并带她同行。',
+    titleEn: 'Found Lin Wantang',
+    descEn: 'Recognize your dead wife beneath the ancient locust tree and take her with you.'
   },
   see_wuchang_vision: {
     id: 'see_wuchang_vision',
     category: 'hidden',
     title: '凝视那东西',
-    desc: '在旷野深处对无常说出心底最怕的事，亲眼看它在你面前长出来。'
+    desc: '在旷野深处对无常说出心底最怕的事，亲眼看它在你面前长出来。',
+    titleEn: 'Stared at That Thing',
+    descEn: 'Tell Wuchang what you fear most in the deep wasteland, and watch it grow before your eyes.'
   },
   got_hairpin: {
     id: 'got_hairpin',
     category: 'hidden',
     title: '从缸底捞起的"汐"',
-    desc: '伸手到青灰石缸的黑水底下，捞起一支生锈的发簪。'
+    desc: '伸手到青灰石缸的黑水底下，捞起一支生锈的发簪。',
+    titleEn: 'The "Xi" From the Tank',
+    descEn: 'Reach into the black water at the bottom of the blue-grey stone tank and pull up a rusted hairpin.'
   }
   // 后续隐藏事件继续往这里加……
 };

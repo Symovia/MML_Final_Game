@@ -81,6 +81,45 @@ export const ENTITIES: EntityDef[] = [
   }
 ];
 
+const ENTITY_EN: Record<string, { name: string; unknownName: string; hint: string; examineText?: string }> = {
+  laozhang: {
+    name: 'Old Beggar',
+    unknownName: 'the old man crouching under the tree',
+    hint: 'He follows from a distance, his clothes worn past their original color, muttering under his breath.'
+  },
+  maihuapo: {
+    name: 'Flower Granny',
+    unknownName: 'the old woman on the bluestone',
+    hint: 'A neat row of ash-white paper flowers lies before her. She raises her hand slightly toward you.'
+  },
+  xiaoyuan: {
+    name: 'Xiaoyuan',
+    unknownName: 'the girl drawing on the steps',
+    hint: 'She crouches on the steps, drawing tally marks with a twig, forgetting her count every few strokes.'
+  },
+  smuggler: {
+    name: 'Smuggler',
+    unknownName: 'the thin figure on the stone',
+    hint: 'A bowl sits beside him. His eyes brighten suddenly, and the water trembles.'
+  },
+  water_tank: {
+    name: 'Stone Water Jar',
+    unknownName: 'a blue-grey stone jar',
+    hint: 'Half a person high, veined with cracks and moss, with words carved into its side.',
+    examineText: 'You reach out and touch the carved words on the jar: "If you were to be drowned here, what do you think you would see?"\nInside is black water that almost does not reflect light. One glance, and the surface trembles.'
+  },
+  wuchang: {
+    name: 'Wuchang',
+    unknownName: 'the grey-robed figure',
+    hint: 'A wisp of grey robe, distant and silent. Its hem stirs now and then, though there is no wind on you.'
+  },
+  linwantang: {
+    name: 'Lin Wantang',
+    unknownName: 'the breathing in the tree roots',
+    hint: 'In the hollow beneath the roots, someone is holding their breath.'
+  }
+};
+
 export function entitiesAt(loc: LocationId, state: GameState): EntityDef[] {
   return ENTITIES.filter(e => {
     // 妻子加入队伍后跟着玩家走，不再守在古槐树
@@ -95,21 +134,32 @@ export function entitiesAt(loc: LocationId, state: GameState): EntityDef[] {
 // 触发 markKnown 之后才会显示真实姓名。物体类直接显示。
 // 真名优先取作者在 AuthorPanel 改的名字（Settings.npcRenames），否则用默认 name。
 export function displayName(e: EntityDef, known: Record<string, true>): string {
+  const locale = useSettingsStore.getState().locale;
+  const en = ENTITY_EN[e.id];
   // 真名优先级：renameNpc 改名 > Overrides.entities[id].name > entities.ts 默认 e.name
   const renameOverride = useSettingsStore.getState().npcRenames?.[e.id];
   const overrideName = entityFieldOf(e.id, 'name', '');
   const realName = (renameOverride && renameOverride.trim())
-    || (overrideName && overrideName.trim())
+    || (locale === 'en' ? en?.name : (overrideName && overrideName.trim()))
     || e.name;
   if (e.kind !== 'npc') return realName;
   // 代称同样支持 override
   const unknownName = entityFieldOf(e.id, 'unknownName', e.unknownName);
-  return known[e.id] ? realName : unknownName;
+  const localizedUnknownName = locale === 'en' ? en?.unknownName : unknownName;
+  return known[e.id] ? realName : (localizedUnknownName ?? unknownName);
 }
 
 // 给 LLM 看的"在场提示" —— 走 override 优先；narrate / observe 都用这个
 export function entityHint(e: EntityDef): string {
+  const locale = useSettingsStore.getState().locale;
+  if (locale === 'en') return ENTITY_EN[e.id]?.hint ?? e.hint;
   return entityFieldOf(e.id, 'hint', e.hint);
+}
+
+export function entityExamineText(e: EntityDef, state: GameState): string | undefined {
+  const locale = useSettingsStore.getState().locale;
+  if (locale === 'en') return ENTITY_EN[e.id]?.examineText;
+  return e.examineText?.(state);
 }
 
 export function entityById(id: string): EntityDef | undefined {

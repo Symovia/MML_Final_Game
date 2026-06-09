@@ -23,6 +23,7 @@ let ctx: AudioContext | null = null;
 let masterGain: GainNode | null = null;
 let activeNodes: AudioScheduledSourceNode[] = [];
 let loopTimer: number | null = null;
+let kontaktHeartbeatTimer: number | null = null;
 let currentCueKey = '';
 let usingKontakt = false;
 
@@ -57,32 +58,58 @@ export async function playBgmCue(cue: BgmCue): Promise<void> {
     return;
   }
 
-  const cueKey = `${settings.bgmEndpoint}|${cue.mood}|${cue.intensity.toFixed(2)}`;
-  if (cueKey === currentCueKey) return;
-  currentCueKey = cueKey;
+  const plugin = settings.musicPlugin;
+  const endpoint = plugin.endpoint.trim().replace(/\/+$/, '');
+  if (!endpoint && plugin.id !== 'browser-synth') {
+    currentCueKey = '';
+    return;
+  }
 
-  const endpoint = settings.bgmEndpoint.trim().replace(/\/+$/, '');
-  if (!endpoint) return;
-
-  try {
-    if (await playViaKontakt(endpoint, cue)) {
+  const cueKey = `${plugin.id}|${endpoint}|${cue.mood}|${cue.intensity.toFixed(2)}`;
+  if (cueKey === currentCueKey) {
+    if (!usingKontakt && shouldUseKontakt(plugin.id, plugin.preferKontakt) && await playViaKontakt(endpoint, cue)) {
       usingKontakt = true;
+      startKontaktHeartbeat(endpoint, cue);
       stopScheduledNodes();
       return;
     }
+    if (ctx?.state === 'suspended') {
+      await ctx.resume().catch(() => undefined);
+    }
+    return;
+  }
+  currentCueKey = cueKey;
+
+  try {
+    if (shouldUseKontakt(plugin.id, plugin.preferKontakt) && await playViaKontakt(endpoint, cue)) {
+      usingKontakt = true;
+      startKontaktHeartbeat(endpoint, cue);
+      stopScheduledNodes();
+      return;
+    }
+    if (plugin.id === 'kontakt-director') {
+      throw new Error('Kontakt director is not available.');
+    }
     usingKontakt = false;
+    stopKontaktHeartbeat();
     await ensureAudio();
-    const result = await getCue(endpoint, cue);
+    const result = plugin.id === 'browser-synth'
+      ? getBrowserSynthCue(cue)
+      : await getCue(endpoint, cue);
     stopScheduledNodes();
     fadeMasterTo(0.18, 1.2);
     scheduleLoop(result);
   } catch (err) {
+    if (cueKey === currentCueKey) currentCueKey = '';
+    usingKontakt = false;
+    stopKontaktHeartbeat();
     console.warn('[bgm] failed:', err);
   }
 }
 
 export function stopBgm(): void {
   currentCueKey = '';
+  stopKontaktHeartbeat();
   void stopKontakt();
   if (loopTimer != null) {
     window.clearTimeout(loopTimer);
@@ -137,9 +164,30 @@ async function getCue(endpoint: string, cue: BgmCue): Promise<BgmResult> {
   return result;
 }
 
+function getBrowserSynthCue(cue: BgmCue): BgmResult {
+  const basePitch: Record<BgmCue['mood'], number> = {
+    calm: 57,
+    sad: 53,
+    tense: 50,
+    battle: 45,
+    victory: 60
+  };
+  const root = basePitch[cue.mood];
+  const intensity = Math.max(0.2, Math.min(1, cue.intensity));
+  const notes: BgmNote[] = [
+    { instrument: 'drone', pitch: root - 12, velocity: 32 + intensity * 24, start_seconds: 0, duration_seconds: 16 },
+    { instrument: 'guqin', pitch: root, velocity: 52 + intensity * 18, start_seconds: 0.5, duration_seconds: 2.5 },
+    { instrument: 'guqin', pitch: root + 7, velocity: 46 + intensity * 18, start_seconds: 4.5, duration_seconds: 2.2 },
+    { instrument: 'xiao', pitch: root + (cue.mood === 'victory' ? 12 : 5), velocity: 38 + intensity * 22, start_seconds: 8, duration_seconds: 4 },
+    { instrument: 'guqin', pitch: root + (cue.mood === 'tense' || cue.mood === 'battle' ? 1 : 2), velocity: 42 + intensity * 18, start_seconds: 13, duration_seconds: 2 }
+  ];
+  return { estimatedSeconds: 16, notes };
+}
+
 async function playViaKontakt(endpoint: string, cue: BgmCue): Promise<boolean> {
   const portName = await recommendedKontaktPort(endpoint);
   if (!portName) return false;
+  const plugin = useSettingsStore.getState().musicPlugin;
 
   const response = await fetch(`${endpoint}/api/director/update`, {
     method: 'POST',
@@ -147,8 +195,8 @@ async function playViaKontakt(endpoint: string, cue: BgmCue): Promise<boolean> {
     body: JSON.stringify({
       mood: cue.mood,
       intensity: cue.intensity,
-      phraseBars: 4,
-      transitionBars: 2,
+      phraseBars: plugin.phraseBars,
+      transitionBars: plugin.transitionBars,
       seed: '',
       portName
     })
@@ -175,7 +223,7 @@ async function recommendedKontaktPort(endpoint: string): Promise<string | null> 
 }
 
 async function stopKontakt(): Promise<void> {
-  const endpoint = useSettingsStore.getState().bgmEndpoint.trim().replace(/\/+$/, '');
+  const endpoint = useSettingsStore.getState().musicPlugin.endpoint.trim().replace(/\/+$/, '');
   if (!endpoint) return;
   try {
     await fetch(`${endpoint}/api/director/stop`, {
@@ -185,6 +233,24 @@ async function stopKontakt(): Promise<void> {
     });
   } catch {
     // ignore
+  }
+}
+
+function shouldUseKontakt(pluginId: string, preferKontakt: boolean): boolean {
+  return pluginId === 'kontakt-director' || (pluginId === 'adaptive-bgm-auto' && preferKontakt);
+}
+
+function startKontaktHeartbeat(endpoint: string, cue: BgmCue): void {
+  stopKontaktHeartbeat();
+  kontaktHeartbeatTimer = window.setInterval(() => {
+    void playViaKontakt(endpoint, cue);
+  }, 15000);
+}
+
+function stopKontaktHeartbeat(): void {
+  if (kontaktHeartbeatTimer != null) {
+    window.clearInterval(kontaktHeartbeatTimer);
+    kontaktHeartbeatTimer = null;
   }
 }
 
