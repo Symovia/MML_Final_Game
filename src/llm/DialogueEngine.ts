@@ -8,6 +8,7 @@ import { useGameStore } from '@/state/Game';
 import { useNotebookStore } from '@/state/Notebook';
 import { useToastStore } from '@/state/Toast';
 import { entityByNpcId, displayName } from '@/world/entities';
+import { STRINGS } from '@/i18n/strings';
 
 import { bridge } from '@/lib/bridge';
 
@@ -247,7 +248,7 @@ function extractNotebookClues(npcId: string, assistantText: string): boolean {
     if (result === 'new') anyNew = true;
   }
   // 只有"全新线索"才弹 Toast——同源同话题换个说法不再打扰
-  if (anyNew) toast.push('线索已更新', 'clue');
+  if (anyNew) toast.push(STRINGS[useSettingsStore.getState().locale].clueUpdated, 'clue');
   return anyNew;
 }
 

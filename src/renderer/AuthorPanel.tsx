@@ -605,7 +605,7 @@ const AudioPluginControls: React.FC<{
             onChange={e => setMusicTransitionBars(Number(e.target.value))} style={sideInput} />
         </label>
       </div>
-      <div style={hint}>这里是开发期模块接口；玩家设置面板只保留开关和地址。</div>
+      <div style={hint}>这里是开发期模块接口；玩家设置面板只保留开关。</div>
     </div>
   );
 };

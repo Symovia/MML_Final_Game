@@ -38,7 +38,7 @@ const DEFAULT_VOICE_PLUGIN: VoicePluginSettings = {
 };
 
 const DEFAULT_MUSIC_PLUGIN: MusicPluginSettings = {
-  id: 'adaptive-bgm-auto',
+  id: 'kontakt-director',
   endpoint: 'http://127.0.0.1:8765',
   preferKontakt: true,
   phraseBars: 4,

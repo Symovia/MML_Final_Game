@@ -9,12 +9,10 @@ export const SettingsPanel: React.FC<{ onClose: () => void; onResetGame: () => v
   const ttsEnabled = useSettingsStore(s => s.ttsEnabled);
   const ttsEndpoint = useSettingsStore(s => s.ttsEndpoint);
   const bgmEnabled = useSettingsStore(s => s.bgmEnabled);
-  const bgmEndpoint = useSettingsStore(s => s.bgmEndpoint);
   const locale = useSettingsStore(s => s.locale);
   const setTtsEnabled = useSettingsStore(s => s.setTtsEnabled);
   const setTtsEndpoint = useSettingsStore(s => s.setTtsEndpoint);
   const setBgmEnabled = useSettingsStore(s => s.setBgmEnabled);
-  const setBgmEndpoint = useSettingsStore(s => s.setBgmEndpoint);
   const setLocale = useSettingsStore(s => s.setLocale);
   const S = STRINGS[locale];
 
@@ -87,13 +85,6 @@ export const SettingsPanel: React.FC<{ onClose: () => void; onResetGame: () => v
           />
           <span style={rowLabel}>{S.bgm}</span>
         </label>
-        <p style={hint}>{S.bgmHint}</p>
-        <input
-          value={bgmEndpoint}
-          onChange={e => setBgmEndpoint(e.target.value)}
-          placeholder="http://127.0.0.1:8765"
-          style={textInput}
-        />
 
         <hr style={divider} />
 

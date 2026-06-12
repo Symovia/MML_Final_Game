@@ -1,9 +1,13 @@
 import React from 'react';
 import { useConfirmStore } from '@/state/Confirm';
+import { useSettingsStore } from '@/state/Settings';
+import { STRINGS } from '@/i18n/strings';
 
 export const ConfirmDialog: React.FC = () => {
   const pending = useConfirmStore(s => s.pending);
   const resolve = useConfirmStore(s => s.resolve);
+  const locale = useSettingsStore(s => s.locale);
+  const S = STRINGS[locale];
   if (!pending) return null;
 
   return (
@@ -11,8 +15,8 @@ export const ConfirmDialog: React.FC = () => {
       <div style={card} onClick={e => e.stopPropagation()}>
         <p style={textStyle}>{pending.text}</p>
         <div style={buttonRow}>
-          <button onClick={() => resolve(true)}  style={yesBtn}>是</button>
-          <button onClick={() => resolve(false)} style={noBtn}>否</button>
+          <button onClick={() => resolve(true)}  style={yesBtn}>{S.yes}</button>
+          <button onClick={() => resolve(false)} style={noBtn}>{S.no}</button>
         </div>
       </div>
     </div>
@@ -56,7 +60,7 @@ const baseBtn: React.CSSProperties = {
   cursor: 'pointer',
   fontFamily: 'inherit',
   fontSize: 14,
-  letterSpacing: '0.4em'
+  letterSpacing: '0.12em'
 };
 
 const yesBtn: React.CSSProperties = {

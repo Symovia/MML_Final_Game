@@ -197,7 +197,7 @@ async function playViaKontakt(endpoint: string, cue: BgmCue): Promise<boolean> {
       intensity: cue.intensity,
       phraseBars: plugin.phraseBars,
       transitionBars: plugin.transitionBars,
-      seed: '',
+      seed: seedForCue(cue),
       portName
     })
   });
